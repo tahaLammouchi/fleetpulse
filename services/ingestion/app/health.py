@@ -1,14 +1,16 @@
 from fastapi import APIRouter
+from app.publisher import get_channel
 
 router = APIRouter()
 
-
 @router.get("/healthz")
-def healthz():
+async def healthz():
     return {"status": "ok"}
 
-
 @router.get("/readyz")
-def readyz():
-    # à compléter : vérifier connexion RabbitMQ
-    return {"status": "ready"}
+async def readyz():
+    try:
+        await get_channel()
+        return {"status": "ready"}
+    except Exception:
+        return {"status": "not_ready"}, 503

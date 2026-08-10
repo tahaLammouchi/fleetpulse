@@ -2,45 +2,172 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://fleetpulse.internal/contracts/telemetry.schema.json",
   "title": "TelemetryEvent",
-  "description": "Événement de télémétrie brute publié par le service Ingestion sur l'exchange RabbitMQ 'telemetry'.",
+  "description": "Événement de télémétrie publié par le service Ingestion sur l'exchange 'telemetry'.",
   "type": "object",
-  "required": ["vehicle_id", "timestamp", "temperature", "vibration", "oil_level", "rpm", "mileage"],
+
+  "required": [
+    "vehicle_id",
+    "timestamp",
+    "mileage",
+    "environment",
+    "sensors"
+  ],
+
   "properties": {
     "vehicle_id": {
       "type": "string",
-      "format": "uuid",
-      "description": "Identifiant UUID du véhicule émetteur, référence logique vers vehicle.id"
+      "format": "uuid"
     },
+
     "timestamp": {
       "type": "string",
-      "format": "date-time",
-      "description": "Horodatage ISO 8601 de la mesure, correspond à la colonne 'time' de l'hypertable telemetry_readings"
+      "format": "date-time"
     },
-    "temperature": {
-      "type": "number",
-      "description": "Température moteur en degrés Celsius"
-    },
-    "vibration": {
-      "type": "number",
-      "minimum": 0,
-      "description": "Niveau de vibration mesuré (unité arbitraire du capteur simulé)"
-    },
-    "oil_level": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 100,
-      "description": "Niveau d'huile en pourcentage"
-    },
-    "rpm": {
-      "type": "number",
-      "minimum": 0,
-      "description": "Régime moteur en tours par minute"
-    },
+
     "mileage": {
       "type": "number",
-      "minimum": 0,
-      "description": "Kilométrage cumulé au moment de la mesure"
+      "minimum": 0
+    },
+
+    "environment": {
+      "type": "object",
+
+      "required": [
+        "temperature",
+        "humidity",
+        "pressure",
+        "rain",
+        "wind_speed",
+        "road_condition"
+      ],
+
+      "properties": {
+        "temperature": {
+          "type": "number"
+        },
+
+        "humidity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+
+        "pressure": {
+          "type": "number"
+        },
+
+        "rain": {
+          "type": "boolean"
+        },
+
+        "wind_speed": {
+          "type": "number",
+          "minimum": 0
+        },
+
+        "road_condition": {
+          "type": "string",
+          "enum": [
+            "NORMAL",
+            "DRY",
+            "WET",
+            "ICY",
+            "SNOW",
+            "DANGEROUS",
+            "UNKNOWN"
+          ]
+        }
+      },
+
+      "additionalProperties": false
+    },
+
+    "sensors": {
+      "type": "object",
+
+      "required": [
+        "engine_temperature",
+        "oil_level",
+        "oil_pressure",
+        "vibration",
+        "speed",
+        "rpm",
+        "fuel_level",
+        "fuel_consumption",
+        "battery_voltage",
+        "brake_wear"
+      ],
+
+      "properties": {
+        "engine_temperature": {
+          "type": "number"
+        },
+
+        "oil_level": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+
+        "oil_pressure": {
+          "type": "number",
+          "minimum": 0
+        },
+
+        "vibration": {
+          "type": "number",
+          "minimum": 0
+        },
+
+        "speed": {
+          "type": "number",
+          "minimum": 0
+        },
+
+        "rpm": {
+          "type": "number",
+          "minimum": 0
+        },
+
+        "fuel_level": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+
+        "fuel_consumption": {
+          "type": "number",
+          "minimum": 0
+        },
+
+        "battery_voltage": {
+          "type": "number",
+          "minimum": 0
+        },
+
+        "brake_wear": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+
+      "additionalProperties": false
+    },
+
+    "anomaly_type": {
+      "type": "string",
+      "enum": [
+        "overheating",
+        "bearing_failure",
+        "oil_leak",
+        "low_oil_pressure",
+        "battery_problem",
+        "brake_wear",
+        "fuel_problem"
+      ]
     }
   },
+
   "additionalProperties": false
 }

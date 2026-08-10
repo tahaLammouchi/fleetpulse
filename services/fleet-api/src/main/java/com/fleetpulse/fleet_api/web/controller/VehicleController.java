@@ -42,7 +42,7 @@ public class VehicleController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'FLEET_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'FLEET_MANAGER', 'SIMULATOR_SERVICE')")
     @Operation(summary = "List vehicles with filters")
     public Page<VehicleResponse> findAll(
             @RequestParam(required = false) String search,
