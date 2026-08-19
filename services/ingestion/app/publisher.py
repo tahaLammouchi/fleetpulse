@@ -1,8 +1,8 @@
 # app/publisher.py
-import json
 import aio_pika
-from app.schemas import TelemetryEvent
+
 from app.config import settings
+from app.schemas import TelemetryEvent
 
 _connection = None
 _channel = None
@@ -14,7 +14,7 @@ async def get_channel():
         _connection = await aio_pika.connect_robust(settings.rabbitmq_url)
         _channel = await _connection.channel()
         _exchange = await _channel.declare_exchange(
-            "telemetry", aio_pika.ExchangeType.TOPIC, durable=True
+            settings.telemetry_exchange, aio_pika.ExchangeType.TOPIC, durable=True
         )
     return _channel, _exchange
 

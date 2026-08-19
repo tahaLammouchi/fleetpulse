@@ -1,37 +1,46 @@
 package com.fleetpulse.fleet_api.messaging.config;
 
 import org.springframework.amqp.core.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class RabbitMQTopologyConfig {
 
+    @Value("${fleetpulse.rabbitmq.telemetry.exchange}") private String telemetryExchangeName;
+    @Value("${fleetpulse.rabbitmq.telemetry.dlx}") private String telemetryDlxName;
+    @Value("${fleetpulse.rabbitmq.telemetry.write-queue}") private String telemetryWriteQueueName;
+    @Value("${fleetpulse.rabbitmq.telemetry.write-dlq}") private String telemetryWriteDlqName;
+
+    @Value("${fleetpulse.rabbitmq.anomaly-scores.exchange}") private String anomalyScoresExchangeName;
+    @Value("${fleetpulse.rabbitmq.anomaly-scores.dlx}") private String anomalyScoresDlxName;
+    @Value("${fleetpulse.rabbitmq.anomaly-scores.write-queue}") private String anomalyScoresWriteQueueName;
+    @Value("${fleetpulse.rabbitmq.anomaly-scores.write-dlq}") private String anomalyScoresWriteDlqName;
+
     // ===== Exchange "telemetry" =====
-    public static final String TELEMETRY_EXCHANGE = "telemetry";
-    public static final String TELEMETRY_DLX = "telemetry.dlx";
 
     @Bean
     public TopicExchange telemetryExchange() {
-        return new TopicExchange(TELEMETRY_EXCHANGE, true, false);
+        return new TopicExchange(telemetryExchangeName, true, false);
     }
 
     @Bean
     public TopicExchange telemetryDlx() {
-        return new TopicExchange(TELEMETRY_DLX, true, false);
+        return new TopicExchange(telemetryDlxName, true, false);
     }
 
     @Bean
     public Queue fleetApiTelemetryWriteQueue() {
-        return QueueBuilder.durable("fleet-api.telemetry.write")
-                .withArgument("x-dead-letter-exchange", TELEMETRY_DLX)
-                .withArgument("x-dead-letter-routing-key", "fleet-api.telemetry.write.dlq")
+        return QueueBuilder.durable(telemetryWriteQueueName)
+                .withArgument("x-dead-letter-exchange", telemetryDlxName)
+                .withArgument("x-dead-letter-routing-key", telemetryWriteDlqName)
                 .build();
     }
 
     @Bean
     public Queue fleetApiTelemetryWriteDlq() {
-        return QueueBuilder.durable("fleet-api.telemetry.write.dlq").build();
+        return QueueBuilder.durable(telemetryWriteDlqName).build();
     }
 
     @Bean
@@ -45,34 +54,32 @@ public class RabbitMQTopologyConfig {
     public Binding fleetApiTelemetryDlqBinding() {
         return BindingBuilder.bind(fleetApiTelemetryWriteDlq())
                 .to(telemetryDlx())
-                .with("fleet-api.telemetry.write.dlq");
+                .with(telemetryWriteDlqName);
     }
 
     // ===== Exchange "anomaly.scores" =====
-    public static final String ANOMALY_SCORES_EXCHANGE = "anomaly.scores";
-    public static final String ANOMALY_SCORES_DLX = "anomaly-scores.dlx";
 
     @Bean
     public TopicExchange anomalyScoresExchange() {
-        return new TopicExchange(ANOMALY_SCORES_EXCHANGE, true, false);
+        return new TopicExchange(anomalyScoresExchangeName, true, false);
     }
 
     @Bean
     public TopicExchange anomalyScoresDlx() {
-        return new TopicExchange(ANOMALY_SCORES_DLX, true, false);
+        return new TopicExchange(anomalyScoresDlxName, true, false);
     }
 
     @Bean
     public Queue fleetApiScoresWriteQueue() {
-        return QueueBuilder.durable("fleet-api.scores.write")
-                .withArgument("x-dead-letter-exchange", ANOMALY_SCORES_DLX)
-                .withArgument("x-dead-letter-routing-key", "fleet-api.scores.write.dlq")
+        return QueueBuilder.durable(anomalyScoresWriteQueueName)
+                .withArgument("x-dead-letter-exchange", anomalyScoresDlxName)
+                .withArgument("x-dead-letter-routing-key", anomalyScoresWriteDlqName)
                 .build();
     }
 
     @Bean
     public Queue fleetApiScoresWriteDlq() {
-        return QueueBuilder.durable("fleet-api.scores.write.dlq").build();
+        return QueueBuilder.durable(anomalyScoresWriteDlqName).build();
     }
 
     @Bean
@@ -86,6 +93,6 @@ public class RabbitMQTopologyConfig {
     public Binding fleetApiScoresDlqBinding() {
         return BindingBuilder.bind(fleetApiScoresWriteDlq())
                 .to(anomalyScoresDlx())
-                .with("fleet-api.scores.write.dlq");
+                .with(anomalyScoresWriteDlqName);
     }
 }

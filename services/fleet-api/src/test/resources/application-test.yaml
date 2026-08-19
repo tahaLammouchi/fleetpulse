@@ -14,11 +14,19 @@ spring:
   rabbitmq:
     host: localhost
     port: 5672
+    username: fleetpulse
+    password: fleetpulse
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: http://localhost:1/realms/test
+keycloak:
+  admin:
+    server-url: http://localhost:8081
+    realm: test-realm
+    client-id: test-client
+    client-secret: test-secret
 cloudinary:
   cloud-name: test-cloud
   api-key: test-api-key

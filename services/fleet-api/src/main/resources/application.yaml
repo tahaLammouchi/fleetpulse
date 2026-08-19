@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/fleetpulse
-    username: ${DB_USER:fleetpulse}
-    password: ${DB_PASSWORD:fleetpulse}
+    url: jdbc:postgresql://${DATABASE_HOST}:${DATABASE_PORT}/${DATABASE_NAME}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -14,36 +14,48 @@ spring:
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:fleetpulse}
-    password: ${RABBITMQ_PASSWORD:fleetpulse}
+    username: ${RABBITMQ_USER}
+    password: ${RABBITMQ_PASSWORD}
     listener:
       simple:
         retry:
           enabled: true
-          initial-interval: 1000
-          max-retries: 3
-          multiplier: 2.0
+          initial-interval: ${RABBITMQ_RETRY_INITIAL_INTERVAL:1000}
+          max-retries: ${RABBITMQ_RETRY_MAX_RETRIES:3}
+          multiplier: ${RABBITMQ_RETRY_MULTIPLIER:2.0}
         default-requeue-rejected: false
 
   security:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/fleetpulse}
+          issuer-uri: ${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}
 keycloak:
   admin:
-    server-url: http://localhost:8081
-    realm: fleetpulse
-    client-id: fleet-api
-    client-secret: ${KEYCLOAK_CLIENT_SECRET:VNLGjDK3YyWJnBh1YZllpDHNlpOL8QGb}
+    server-url: ${KEYCLOAK_URL}
+    realm: ${KEYCLOAK_REALM}
+    client-id: ${KEYCLOAK_CLIENT_ID}
+    client-secret: ${KEYCLOAK_CLIENT_SECRET}
+fleetpulse:
+  rabbitmq:
+    telemetry:
+      exchange: ${TELEMETRY_EXCHANGE:telemetry}
+      dlx: ${TELEMETRY_DLX:telemetry.dlx}
+      write-queue: ${TELEMETRY_WRITE_QUEUE:fleet-api.telemetry.write}
+      write-dlq: ${TELEMETRY_WRITE_DLQ:fleet-api.telemetry.write.dlq}
+    anomaly-scores:
+      exchange: ${ANOMALY_SCORES_EXCHANGE:anomaly.scores}
+      dlx: ${ANOMALY_SCORES_DLX:anomaly-scores.dlx}
+      write-queue: ${ANOMALY_SCORES_WRITE_QUEUE:fleet-api.scores.write}
+      write-dlq: ${ANOMALY_SCORES_WRITE_DLQ:fleet-api.scores.write.dlq}
 management:
   endpoints:
     web:
       exposure:
         include: health,info
 cloudinary:
-  cloud-name: ${CLOUDINARY_CLOUD_NAME:dp1ejeolq}
-  api-key: ${CLOUDINARY_API_KEY:766823229143736}
-  api-secret: ${CLOUDINARY_API_SECRET:tw1TLqKtIKSsQz8QTU9Eo4QeJJI}
+  cloud-name: ${CLOUDINARY_CLOUD_NAME}
+  api-key: ${CLOUDINARY_API_KEY}
+  api-secret: ${CLOUDINARY_API_SECRET}
 server:
   port: ${SERVER_PORT:8090}

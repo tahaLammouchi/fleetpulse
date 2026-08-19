@@ -14,7 +14,7 @@ public class TelemetryConsumer {
 
     private final JdbcTemplate jdbcTemplate;
 
-    @RabbitListener(queues = "fleet-api.telemetry.write")
+    @RabbitListener(queues = "${fleetpulse.rabbitmq.telemetry.write-queue}")
     public void onTelemetryEvent(TelemetryEventMessage message) {
 
         try {

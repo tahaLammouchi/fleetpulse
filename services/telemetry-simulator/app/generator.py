@@ -1,16 +1,16 @@
 import asyncio
-import random
 import logging
+import random
 from datetime import datetime, timezone
 
 import httpx
 
 from app.config import settings
 from app.profiles import (
-    initial_mileage_for,
+    generate_anomaly_reading,
     generate_environment,
     generate_normal_reading,
-    generate_anomaly_reading,
+    initial_mileage_for,
 )
 
 logger = logging.getLogger("simulator.generator")
@@ -21,8 +21,9 @@ logger = logging.getLogger("simulator.generator")
 # ============================================================
 
 # Proportion des lectures qui sont des anomalies injectées.
-# 3% des lectures seront artificiellement anormales.
-ANOMALY_RATE = 0.03
+# Par défaut 3% des lectures seront artificiellement anormales.
+# (configurable via ANOMALY_RATE)
+ANOMALY_RATE = settings.anomaly_rate
 
 
 # ============================================================
@@ -98,13 +99,13 @@ class VehicleSimState:
     def should_refresh_environment(
         self,
         now: datetime,
-        ttl_seconds: int = 900,
+        ttl_seconds: float = settings.environment_ttl_seconds,
     ) -> bool:
         """
         Vérifie si l'environnement doit être renouvelé.
 
         Par défaut :
-            900 secondes = 15 minutes.
+            env TTL (configurable via ENVIRONMENT_TTL_SECONDS).
 
         La météo ne change donc pas complètement à chaque
         télémétrie.
@@ -162,7 +163,8 @@ async def build_telemetry_payload(
     #
     # On ne génère PAS une nouvelle météo à chaque télémétrie.
     #
-    # L'environnement courant reste actif pendant 15 minutes.
+    # L'environnement courant reste actif pendant la durée
+    # configurable ENVIRONMENT_TTL_SECONDS (900 s par défaut).
     #
     # Lorsqu'il faut le renouveler, on transmet l'ancien
     # environnement à generate_environment().
@@ -271,7 +273,7 @@ async def send_payload(
         response = await client.post(
             f"{settings.ingestion_url}/ingest",
             json=payload,
-            timeout=5.0,
+            timeout=settings.ingestion_timeout_seconds,
         )
 
         response.raise_for_status()

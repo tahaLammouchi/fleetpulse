@@ -1,14 +1,19 @@
+# app/health.py
 from fastapi import APIRouter
+from app.messaging.consumer import get_model_bundle
 
 router = APIRouter()
 
 
 @router.get("/healthz")
-def healthz():
+async def healthz():
     return {"status": "ok"}
 
 
 @router.get("/readyz")
-def readyz():
-    # à compléter : vérifier connexion RabbitMQ
-    return {"status": "ready"}
+async def readyz():
+    try:
+        get_model_bundle()
+        return {"status": "ready"}
+    except Exception:
+        return {"status": "not_ready"}

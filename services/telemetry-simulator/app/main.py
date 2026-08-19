@@ -2,16 +2,14 @@
 
 import asyncio
 import logging
+from contextlib import asynccontextmanager
 
 import httpx
-
-from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.config import settings
 from app.generator import run_simulation
 from app.health import router as health_router
-
 
 logger = logging.getLogger("simulator.main")
 
@@ -28,7 +26,7 @@ async def get_service_token() -> str:
 
     token_url = (
         f"{settings.keycloak_url}"
-        "/realms/fleetpulse"
+        f"/realms/{settings.keycloak_realm}"
         "/protocol/openid-connect/token"
     )
 
@@ -41,7 +39,7 @@ async def get_service_token() -> str:
                 "client_secret": settings.keycloak_client_secret,
                 "grant_type": "client_credentials",
             },
-            timeout=10.0,
+            timeout=settings.fleet_api_timeout_seconds,
         )
 
         response.raise_for_status()
@@ -78,7 +76,7 @@ async def fetch_vehicles() -> list[dict]:
         response = await client.get(
             url,
             headers=headers,
-            timeout=10.0,
+            timeout=settings.fleet_api_timeout_seconds,
         )
 
         response.raise_for_status()

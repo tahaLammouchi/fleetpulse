@@ -99,7 +99,7 @@ WEATHER_PROFILES = {
     },
     "COLD": {
         "temperature": (5, 5), "humidity": (70, 15), "pressure": (1015, 8),
-        "wind_speed": (15, 7), "rain_probability": 0.10, "road_condition": "WET",
+        "wind_speed": (15, 7), "rain_probability": 0.10, "road_condition": "NORMAL",
     },
     "RAINY": {
         "temperature": (18, 5), "humidity": (80, 10), "pressure": (1005, 8),
