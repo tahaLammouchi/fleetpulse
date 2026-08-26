@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="color-scheme" content="light">
+    <meta name="supported-color-schemes" content="light">
+
+    <title>Fleet Alert — {{ license_plate }}</title>
+</head>
+
+<body style="
+    margin: 0;
+    padding: 0;
+    background-color: #fafafa;
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.7;
+    color: #2d3748;
+    -webkit-font-smoothing: antialiased;
+">
+
+<table
+    role="presentation"
+    width="100%"
+    cellspacing="0"
+    cellpadding="0"
+    border="0"
+    style="
+        background-color: #fafafa;
+        padding: 48px 20px;
+    "
+>
+    <tr>
+        <td align="center">
+
+            <!-- Main email container -->
+            <table
+                role="presentation"
+                width="580"
+                cellspacing="0"
+                cellpadding="0"
+                border="0"
+                style="
+                    max-width: 580px;
+                    width: 100%;
+                    background-color: #ffffff;
+                    border-radius: 16px;
+                    overflow: hidden;
+                    border: 1px solid #edf2f7;
+                "
+            >
+
+                <!-- ================================================= -->
+                <!-- HEADER -->
+                <!-- ================================================= -->
+
+                <tr>
+                    <td style="
+                        background-color: #1e293b;
+                        padding: 40px 40px 32px;
+                        text-align: left;
+                    ">
+
+                        <table
+                            role="presentation"
+                            width="100%"
+                            cellspacing="0"
+                            cellpadding="0"
+                            border="0"
+                        >
+
+                            <!-- Severity badge -->
+                            <tr>
+                                <td>
+
+                                    <span style="
+                                        display: inline-block;
+                                        padding: 7px 16px;
+                                        border-radius: 999px;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                        text-transform: uppercase;
+                                        letter-spacing: 0.6px;
+
+                                        color: {{
+                                            '#ffffff'
+                                            if severity|lower == 'critical'
+                                            else '#1e293b'
+                                        }};
+
+                                        background-color: {{
+                                            '#ef4444'
+                                            if severity|lower == 'critical'
+                                            else '#f59e0b'
+                                        }};
+                                    ">
+
+                                        {{
+                                            'Critical Alert'
+                                            if severity|lower == 'critical'
+                                            else 'Alert'
+                                        }}
+
+                                    </span>
+
+                                </td>
+                            </tr>
+
+                            <!-- Title -->
+                            <tr>
+                                <td style="padding-top: 22px;">
+
+                                    <h1 style="
+                                        margin: 0;
+                                        font-size: 24px;
+                                        font-weight: 500;
+                                        color: #ffffff;
+                                        line-height: 1.35;
+                                        letter-spacing: -0.2px;
+                                    ">
+
+                                        Anomaly detected on
+
+                                        <strong style="font-weight: 700;">
+                                            {{ license_plate }}
+                                        </strong>
+
+                                    </h1>
+
+                                </td>
+                            </tr>
+
+                        </table>
+
+                    </td>
+                </tr>
+
+
+                <!-- ================================================= -->
+                <!-- BODY -->
+                <!-- ================================================= -->
+
+                <tr>
+                    <td style="padding: 40px;">
+
+                        <!-- Greeting -->
+
+                        <p style="
+                            margin: 0 0 18px;
+                            color: #4a5568;
+                            font-size: 16px;
+                        ">
+
+                            Hello {{ manager_name }},
+
+                        </p>
+
+
+                        <!-- Introduction -->
+
+                        <p style="
+                            margin: 0 0 28px;
+                            color: #4a5568;
+                            font-size: 16px;
+                        ">
+
+                            An anomaly has been detected on vehicle
+
+                            <strong style="color: #1e293b;">
+                                {{ license_plate }}
+                            </strong>
+
+                            within fleet
+
+                            <strong style="color: #1e293b;">
+                                {{ fleet_name }}
+                            </strong>.
+
+                        </p>
+
+
+                        <!-- ================================================= -->
+                        <!-- ALERT SUMMARY -->
+                        <!-- ================================================= -->
+
+                        <table
+                            role="presentation"
+                            width="100%"
+                            cellspacing="0"
+                            cellpadding="0"
+                            border="0"
+                            style="
+                                border-collapse: separate;
+                                border-spacing: 0;
+                                margin: 28px 0;
+                                border-radius: 12px;
+                                overflow: hidden;
+                                border: 1px solid #e2e8f0;
+                                background-color: #ffffff;
+                            "
+                        >
+
+                            <!-- Anomaly score -->
+
+                            <tr style="background-color: #f8fafc;">
+
+                                <td style="
+                                    padding: 16px 20px;
+                                    font-weight: 600;
+                                    color: #64748b;
+                                    width: 38%;
+                                    border-bottom: 1px solid #e2e8f0;
+                                    font-size: 14px;
+                                ">
+
+                                    Anomaly score
+
+                                </td>
+
+                                <td style="
+                                    padding: 16px 20px;
+                                    color: #1e293b;
+                                    border-bottom: 1px solid #e2e8f0;
+                                    font-weight: 500;
+                                ">
+
+                                    {{ "%.2f"|format(anomaly_score) }}
+
+                                </td>
+
+                            </tr>
+
+
+                            <!-- Severity -->
+
+                            <tr>
+
+                                <td style="
+                                    padding: 16px 20px;
+                                    font-weight: 600;
+                                    color: #64748b;
+                                    width: 38%;
+                                    border-bottom: 1px solid #e2e8f0;
+                                    font-size: 14px;
+                                ">
+
+                                    Severity
+
+                                </td>
+
+                                <td style="
+                                    padding: 16px 20px;
+                                    color: #1e293b;
+                                    border-bottom: 1px solid #e2e8f0;
+                                    font-weight: 500;
+                                    text-transform: capitalize;
+                                ">
+
+                                    {{ severity }}
+
+                                </td>
+
+                            </tr>
+
+
+                            <!-- Detection date -->
+
+                            <tr style="background-color: #f8fafc;">
+
+                                <td style="
+                                    padding: 16px 20px;
+                                    font-weight: 600;
+                                    color: #64748b;
+                                    width: 38%;
+                                    font-size: 14px;
+                                ">
+
+                                    Detected at
+
+                                </td>
+
+                                <td style="
+                                    padding: 16px 20px;
+                                    color: #1e293b;
+                                    font-weight: 500;
+                                ">
+
+                                    {{ triggered_at }}
+
+                                </td>
+
+                            </tr>
+
+                        </table>
+
+
+                        <!-- ================================================= -->
+                        <!-- CTA -->
+                        <!-- ================================================= -->
+
+                        <table
+                            role="presentation"
+                            width="100%"
+                            cellspacing="0"
+                            cellpadding="0"
+                            border="0"
+                            style="
+                                margin: 36px 0 8px;
+                            "
+                        >
+
+                            <tr>
+
+                                <td align="left">
+
+                                    <a
+                                        href="{{ dashboard_url }}"
+                                        style="
+                                            display: inline-block;
+                                            padding: 15px 32px;
+                                            background-color: #1e293b;
+                                            color: #ffffff;
+                                            text-decoration: none;
+                                            border-radius: 10px;
+                                            font-weight: 600;
+                                            font-size: 15px;
+                                            letter-spacing: 0.2px;
+                                        "
+                                    >
+
+                                        Open Dashboard
+
+                                    </a>
+
+                                </td>
+
+                            </tr>
+
+                        </table>
+
+
+                        <!-- Dashboard URL fallback -->
+
+                        <p style="
+                            margin: 28px 0 0;
+                            font-size: 13px;
+                            color: #94a3b8;
+                            line-height: 1.6;
+                        ">
+
+                            If the button does not work, paste this link into
+                            your browser:
+
+                            <br>
+
+                            <a
+                                href="{{ dashboard_url }}"
+                                style="
+                                    color: #475569;
+                                    text-decoration: underline;
+                                "
+                            >
+
+                                {{ dashboard_url }}
+
+                            </a>
+
+                        </p>
+
+                    </td>
+                </tr>
+
+
+                <!-- ================================================= -->
+                <!-- FOOTER -->
+                <!-- ================================================= -->
+
+                <tr>
+
+                    <td style="
+                        background-color: #f8fafc;
+                        padding: 28px 40px;
+                        border-top: 1px solid #edf2f7;
+                        text-align: center;
+                    ">
+
+                        <p style="
+                            margin: 0;
+                            font-size: 12px;
+                            color: #94a3b8;
+                            letter-spacing: 0.2px;
+                        ">
+
+                            Automatically generated by your fleet
+                            monitoring system.
+
+                        </p>
+
+                    </td>
+
+                </tr>
+
+            </table>
+
+
+            <!-- ================================================= -->
+            <!-- COPYRIGHT -->
+            <!-- ================================================= -->
+
+            <table
+                role="presentation"
+                width="580"
+                cellspacing="0"
+                cellpadding="0"
+                border="0"
+                style="
+                    max-width: 580px;
+                    width: 100%;
+                    margin-top: 20px;
+                "
+            >
+
+                <tr>
+
+                    <td style="
+                        text-align: center;
+                        font-size: 12px;
+                        color: #cbd5e1;
+                        padding: 0 16px;
+                    ">
+
+                        &copy; {{ fleet_name }}.
+                        All rights reserved.
+
+                    </td>
+
+                </tr>
+
+            </table>
+
+        </td>
+    </tr>
+</table>
+
+</body>
+</html>

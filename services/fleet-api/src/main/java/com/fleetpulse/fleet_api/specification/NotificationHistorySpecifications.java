@@ -19,4 +19,16 @@ public class NotificationHistorySpecifications {
                 ? null
                 : cb.equal(root.get("status"), status);
     }
+
+    public static Specification<NotificationHistory> hasManagerId(UUID managerId) {
+        return (root, query, cb) -> managerId == null
+                ? null
+                : cb.equal(root.get("alert").get("vehicle").get("fleet").get("manager").get("id"), managerId);
+    }
+
+    public static Specification<NotificationHistory> hasFleetId(UUID fleetId) {
+        return (root, query, cb) -> fleetId == null
+                ? null
+                : cb.equal(root.get("alert").get("vehicle").get("fleet").get("id"), fleetId);
+    }
 }

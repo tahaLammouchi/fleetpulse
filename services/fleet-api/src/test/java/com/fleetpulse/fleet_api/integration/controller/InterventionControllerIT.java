@@ -1,23 +1,17 @@
 package com.fleetpulse.fleet_api.integration.controller;
 
-import com.fleetpulse.fleet_api.domain.entity.Alert;
 import com.fleetpulse.fleet_api.domain.entity.AppUser;
 import com.fleetpulse.fleet_api.domain.entity.Fleet;
 import com.fleetpulse.fleet_api.domain.entity.Intervention;
 import com.fleetpulse.fleet_api.domain.entity.Vehicle;
-import com.fleetpulse.fleet_api.domain.enums.AlertStatus;
-import com.fleetpulse.fleet_api.domain.enums.InterventionStatus;
-import com.fleetpulse.fleet_api.domain.enums.UserRole;
-import com.fleetpulse.fleet_api.domain.enums.UserStatus;
-import com.fleetpulse.fleet_api.domain.enums.VehicleStatus;
-import com.fleetpulse.fleet_api.domain.enums.VehicleType;
+import com.fleetpulse.fleet_api.domain.enums.*;
 import com.fleetpulse.fleet_api.integration.AbstractIntegrationTest;
 import com.fleetpulse.fleet_api.integration.TestSecurityBeans;
-import com.fleetpulse.fleet_api.repository.AlertRepository;
 import com.fleetpulse.fleet_api.repository.AppUserRepository;
 import com.fleetpulse.fleet_api.repository.FleetRepository;
 import com.fleetpulse.fleet_api.repository.InterventionRepository;
 import com.fleetpulse.fleet_api.repository.VehicleRepository;
+import com.fleetpulse.fleet_api.security.CurrentUserResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,12 +21,16 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.client.MockMvcWebTestClient;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 @AutoConfigureMockMvc
 @SpringBootTest
@@ -53,15 +51,16 @@ class InterventionControllerIT extends AbstractIntegrationTest {
     private AppUserRepository appUserRepository;
 
     @Autowired
-    private AlertRepository alertRepository;
-
-    @Autowired
     private InterventionRepository interventionRepository;
+
+    @MockitoBean
+    private CurrentUserResolver currentUserResolver;
 
     private WebTestClient webTestClient;
 
     private UUID vehicleId;
     private UUID interventionId;
+    private AppUser fleetManager;
 
     @BeforeEach
     void initWebTestClient() {
@@ -89,6 +88,16 @@ class InterventionControllerIT extends AbstractIntegrationTest {
         intervention.setOpenedAt(LocalDateTime.now());
         intervention = interventionRepository.saveAndFlush(intervention);
         interventionId = intervention.getId();
+
+        fleetManager = new AppUser();
+        fleetManager.setKeycloakId("fm-subject-int-001");
+        fleetManager.setEmail("fm-int@test.com");
+        fleetManager.setFullName("Intervention Fleet Manager");
+        fleetManager.setRole(UserRole.FLEET_MANAGER);
+        fleetManager.setStatus(UserStatus.ENABLED);
+        fleetManager = appUserRepository.saveAndFlush(fleetManager);
+
+        when(currentUserResolver.resolve(any())).thenReturn(fleetManager);
     }
 
     @Test
@@ -142,5 +151,66 @@ class InterventionControllerIT extends AbstractIntegrationTest {
                 .uri("/api/interventions")
                 .exchange()
                 .expectStatus().isOk();
+    }
+
+    @Test
+    @WithMockUser(roles = "FLEET_MANAGER")
+    void shouldGetMyFleetInterventions() {
+        Fleet myFleet = new Fleet();
+        myFleet.setName("My Int Fleet");
+        myFleet.setManager(fleetManager);
+        myFleet = fleetRepository.saveAndFlush(myFleet);
+
+        Vehicle myVehicle = new Vehicle();
+        myVehicle.setFleet(myFleet);
+        myVehicle.setLicensePlate("MY-INT-001");
+        myVehicle.setVehicleType(VehicleType.CAR);
+        myVehicle.setStatus(VehicleStatus.MAINTENANCE);
+        myVehicle.setRegisteredAt(LocalDateTime.now());
+        myVehicle = vehicleRepository.saveAndFlush(myVehicle);
+
+        Intervention myIntervention = new Intervention();
+        myIntervention.setVehicle(myVehicle);
+        myIntervention.setStatus(InterventionStatus.OPEN);
+        myIntervention.setOpenedAt(LocalDateTime.now());
+        interventionRepository.saveAndFlush(myIntervention);
+
+        webTestClient.get()
+                .uri("/api/interventions/my-fleet-interventions")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content").isArray()
+                .jsonPath("$.content.length()").isEqualTo(1);
+    }
+
+    @Test
+    @WithMockUser(roles = "FLEET_MANAGER")
+    void shouldReturnEmptyPageWhenManagerHasNoInterventions() {
+        AppUser emptyManager = new AppUser();
+        emptyManager.setKeycloakId("kc-empty-int-mgr");
+        emptyManager.setEmail("emptyint@test.com");
+        emptyManager.setFullName("Empty Int Manager");
+        emptyManager.setRole(UserRole.FLEET_MANAGER);
+        emptyManager.setStatus(UserStatus.ENABLED);
+        emptyManager = appUserRepository.saveAndFlush(emptyManager);
+        when(currentUserResolver.resolve(any())).thenReturn(emptyManager);
+
+        webTestClient.get()
+                .uri("/api/interventions/my-fleet-interventions")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content").isArray()
+                .jsonPath("$.content.length()").isEqualTo(0);
+    }
+
+    @Test
+    @WithMockUser(roles = "TECHNICIAN")
+    void shouldRejectTechnicianAccessingMyFleetInterventions() {
+        webTestClient.get()
+                .uri("/api/interventions/my-fleet-interventions")
+                .exchange()
+                .expectStatus().isForbidden();
     }
 }

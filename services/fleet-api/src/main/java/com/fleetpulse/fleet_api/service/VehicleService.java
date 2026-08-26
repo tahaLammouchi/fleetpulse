@@ -13,7 +13,6 @@ import com.fleetpulse.fleet_api.repository.VehicleRepository;
 import com.fleetpulse.fleet_api.specification.VehicleSpecifications;
 import com.fleetpulse.fleet_api.web.dto.response.TelemetryReadingResponse;
 import com.fleetpulse.fleet_api.web.dto.response.VehicleResponse;
-import com.fleetpulse.fleet_api.web.dto.response.VehicleRestrictedResponse;
 import com.fleetpulse.fleet_api.web.mapper.VehicleMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -192,6 +191,22 @@ public class VehicleService {
     public Map<VehicleType, Long> getStatsByType() {
         return vehicleRepository.findAll().stream()
                 .collect(Collectors.groupingBy(Vehicle::getVehicleType, Collectors.counting()));
+    }
+
+    public Page<VehicleResponse> findMyFleetVehicles(UUID managerId, String search, UUID fleetId,
+                                                      VehicleType vehicleType, String brand,
+                                                      String model, VehicleStatus status,
+                                                      Pageable pageable) {
+        Specification<Vehicle> spec = Specification
+                .where(VehicleSpecifications.hasManagerId(managerId))
+                .and(VehicleSpecifications.plateContains(search))
+                .and(VehicleSpecifications.hasVehicleType(vehicleType))
+                .and(VehicleSpecifications.hasBrand(brand))
+                .and(VehicleSpecifications.hasModel(model))
+                .and(VehicleSpecifications.hasStatus(status))
+                .and(VehicleSpecifications.hasFleet(fleetId));
+        return vehicleRepository.findAll(spec, pageable)
+                .map(vehicleMapper::toResponse);
     }
 
     private boolean isValidTransition(VehicleStatus current, VehicleStatus next) {

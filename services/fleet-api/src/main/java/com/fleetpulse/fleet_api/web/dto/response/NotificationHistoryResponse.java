@@ -12,6 +12,5 @@ public record NotificationHistoryResponse(
         String sentTo,
         NotificationChannel channel,
         NotificationStatus status,
-        LocalDateTime sentAt,
-        LocalDateTime createdAt
+        LocalDateTime sentAt
 ) {}

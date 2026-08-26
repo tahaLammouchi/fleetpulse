@@ -2,10 +2,14 @@ package com.fleetpulse.fleet_api.web.controller;
 
 import com.fleetpulse.fleet_api.domain.enums.VehicleStatus;
 import com.fleetpulse.fleet_api.domain.enums.VehicleType;
+import com.fleetpulse.fleet_api.security.CurrentUserResolver;
 import com.fleetpulse.fleet_api.service.VehicleImageService;
 import com.fleetpulse.fleet_api.service.VehicleService;
 import com.fleetpulse.fleet_api.web.dto.request.*;
-import com.fleetpulse.fleet_api.web.dto.response.*;
+import com.fleetpulse.fleet_api.web.dto.response.TelemetryReadingResponse;
+import com.fleetpulse.fleet_api.web.dto.response.UploadSignatureResponse;
+import com.fleetpulse.fleet_api.web.dto.response.VehicleImageResponse;
+import com.fleetpulse.fleet_api.web.dto.response.VehicleResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +21,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.OffsetDateTime;
@@ -31,6 +37,7 @@ public class VehicleController {
 
     private final VehicleService vehicleService;
     private final VehicleImageService vehicleImageService;
+    private final CurrentUserResolver currentUserResolver;
 
 
     @PostMapping
@@ -56,7 +63,7 @@ public class VehicleController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'FLEET_MANAGER', 'TECHNICIAN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'FLEET_MANAGER', 'TECHNICIAN','ALERTING_SERVICE', 'NOTIFICATION_SERVICE')")
     @Operation(summary = "Get vehicle by ID (restricted for TECHNICIAN)")
     public Object findById(@PathVariable UUID id, Authentication auth) {
         boolean isTechnician = auth.getAuthorities().stream()
@@ -144,5 +151,22 @@ public class VehicleController {
     ) {
         vehicleImageService.deleteImages(vehicleId, request.imageIds());
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/my-fleet-vehicles")
+    @PreAuthorize("hasRole('FLEET_MANAGER')")
+    @Operation(summary = "List vehicles managed by the current fleet manager")
+    public Page<VehicleResponse> findMyFleetVehicles(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) VehicleType vehicleType,
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) String model,
+            @RequestParam(required = false) VehicleStatus status,
+            @RequestParam(required = false) UUID fleetId,
+            @PageableDefault(sort = "registeredAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        var currentUser = currentUserResolver.resolve(jwt);
+        return vehicleService.findMyFleetVehicles(currentUser.getId(), search, fleetId,
+                vehicleType, brand, model, status, pageable);
     }
 }

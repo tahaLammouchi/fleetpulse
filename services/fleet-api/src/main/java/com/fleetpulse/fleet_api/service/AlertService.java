@@ -4,14 +4,18 @@ import com.fleetpulse.fleet_api.domain.entity.Alert;
 import com.fleetpulse.fleet_api.domain.entity.AppUser;
 import com.fleetpulse.fleet_api.domain.entity.Intervention;
 import com.fleetpulse.fleet_api.domain.entity.Vehicle;
+import com.fleetpulse.fleet_api.domain.enums.AlertOperation;
 import com.fleetpulse.fleet_api.domain.enums.AlertStatus;
 import com.fleetpulse.fleet_api.domain.enums.InterventionStatus;
 import com.fleetpulse.fleet_api.exception.BusinessRuleViolationException;
+import com.fleetpulse.fleet_api.exception.DuplicateActiveAlertException;
 import com.fleetpulse.fleet_api.exception.ResourceNotFoundException;
 import com.fleetpulse.fleet_api.repository.AlertRepository;
 import com.fleetpulse.fleet_api.repository.InterventionRepository;
 import com.fleetpulse.fleet_api.repository.VehicleRepository;
 import com.fleetpulse.fleet_api.specification.AlertSpecifications;
+import com.fleetpulse.fleet_api.web.dto.request.CreateAlertRequest;
+import com.fleetpulse.fleet_api.web.dto.response.AlertOperationResult;
 import com.fleetpulse.fleet_api.web.dto.response.AlertResponse;
 import com.fleetpulse.fleet_api.web.mapper.AlertMapper;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -30,6 +35,7 @@ import java.util.UUID;
 public class AlertService {
 
     private final AlertRepository alertRepository;
+    private final VehicleRepository vehicleRepository;
     private final InterventionRepository interventionRepository;
     private final AlertMapper alertMapper;
 
@@ -46,6 +52,7 @@ public class AlertService {
                 .orElseThrow(() -> new ResourceNotFoundException("Alert", id));
         return alertMapper.toResponse(alert);
     }
+
     @Transactional
     public AlertResponse acknowledge(UUID id, AppUser currentUser) {
         Alert alert = alertRepository.findById(id)
@@ -60,6 +67,7 @@ public class AlertService {
         alert = alertRepository.save(alert);
         return alertMapper.toResponse(alert);
     }
+
     @Transactional
     public AlertResponse resolve(UUID id, AppUser currentUser) {
         Alert alert = alertRepository.findById(id)
@@ -93,5 +101,76 @@ public class AlertService {
                 .and(AlertSpecifications.acknowledgedBy(currentUser.getKeycloakId()));
         return alertRepository.findAll(spec, pageable)
                 .map(alertMapper::toResponse);
+    }
+
+    public Page<AlertResponse> findMyFleetAlerts(UUID managerId, List<AlertStatus> statuses,
+                                                  UUID vehicleId, UUID fleetId,
+                                                  Pageable pageable) {
+        Specification<Alert> spec = Specification
+                .where(AlertSpecifications.hasManagerId(managerId))
+                .and(AlertSpecifications.statusIn(statuses))
+                .and(AlertSpecifications.hasVehicle(vehicleId))
+                .and(AlertSpecifications.hasFleetId(fleetId));
+        return alertRepository.findAll(spec, pageable)
+                .map(alertMapper::toResponse);
+    }
+
+    private static final List<AlertStatus> ACTIVE_STATUSES = List.of(
+            AlertStatus.NEW, AlertStatus.ACKNOWLEDGED
+    );
+
+    @Transactional
+    public AlertOperationResult createAlert(CreateAlertRequest request) {
+
+        Optional<Alert> existingActive =
+                alertRepository.findFirstByVehicleIdAndStatusInOrderByTriggeredAtDesc(
+                        request.vehicleId(),
+                        ACTIVE_STATUSES
+                );
+
+        if (existingActive.isPresent()) {
+
+            Alert existing = existingActive.get();
+
+            // La situation s'aggrave
+            if (request.anomalyScoreValue() > existing.getAnomalyScoreValue()) {
+
+                existing.setAnomalyScoreValue(request.anomalyScoreValue());
+                existing.setModelVersion(request.modelVersion());
+
+                Alert updated = alertRepository.save(existing);
+
+                return new AlertOperationResult(
+                        alertMapper.toResponse(updated),
+                        AlertOperation.UPDATED
+                );
+            }
+
+            // Pas d'aggravation
+            throw new DuplicateActiveAlertException(
+                    "Une alerte active existe déjà pour ce véhicule " +
+                            "(score non aggravé)"
+            );
+        }
+
+        Vehicle vehicle = vehicleRepository.findById(request.vehicleId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Véhicule introuvable")
+                );
+
+        Alert alert = new Alert();
+
+        alert.setVehicle(vehicle);
+        alert.setAnomalyScoreValue(request.anomalyScoreValue());
+        alert.setModelVersion(request.modelVersion());
+        alert.setStatus(AlertStatus.NEW);
+        alert.setTriggeredAt(request.triggeredAt());
+
+        Alert saved = alertRepository.save(alert);
+
+        return new AlertOperationResult(
+                alertMapper.toResponse(saved),
+                AlertOperation.CREATED
+        );
     }
 }

@@ -62,7 +62,18 @@ services:
       - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json
     depends_on:
       - postgres
-
+  
+  # ══════════════════════════════════════════════
+  # MailHog (SMTP)
+  # ══════════════════════════════════════════════
+  mailhog:
+    image: mailhog/mailhog
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # UI web pour voir les emails reçus
+    volumes:
+      - mailhog_data:/data
 volumes:
   postgres_data:
   rabbitmq_data:
+  mailhog_data:

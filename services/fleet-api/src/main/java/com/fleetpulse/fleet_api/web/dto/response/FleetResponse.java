@@ -7,6 +7,7 @@ public record FleetResponse(
         UUID id,
         String name,
         long vehicleCount,
+        UserSummaryResponse manager,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {}

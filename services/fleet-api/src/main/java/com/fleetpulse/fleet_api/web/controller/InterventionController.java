@@ -10,7 +10,6 @@ import com.fleetpulse.fleet_api.web.dto.request.CloseInterventionRequest;
 import com.fleetpulse.fleet_api.web.dto.request.CreateInterventionRequest;
 import com.fleetpulse.fleet_api.web.dto.response.InterventionResponse;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -19,7 +18,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -125,5 +123,20 @@ public class InterventionController {
                                        @AuthenticationPrincipal Jwt jwt) {
         AppUser currentUser = currentUserResolver.resolve(jwt);
         return interventionService.close(id, request.technicianReport(), currentUser);
+    }
+
+    @GetMapping("/my-fleet-interventions")
+    @PreAuthorize("hasRole('FLEET_MANAGER')")
+    @Operation(summary = "List interventions for vehicles in fleets managed by the current user")
+    public Page<InterventionResponse> findMyFleetInterventions(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) InterventionStatus status,
+            @RequestParam(required = false) UUID vehicleId,
+            @RequestParam(required = false) UUID technicianId,
+            @RequestParam(required = false) UUID fleetId,
+            @PageableDefault(sort = "openedAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        AppUser currentUser = currentUserResolver.resolve(jwt);
+        return interventionService.findMyFleetInterventions(currentUser.getId(), status,
+                vehicleId, technicianId, fleetId, pageable);
     }
 }

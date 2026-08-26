@@ -1,6 +1,8 @@
 package com.fleetpulse.fleet_api.web.controller;
 
+import com.fleetpulse.fleet_api.security.CurrentUserResolver;
 import com.fleetpulse.fleet_api.service.FleetService;
+import com.fleetpulse.fleet_api.web.dto.request.AssignManagerRequest;
 import com.fleetpulse.fleet_api.web.dto.request.CreateFleetRequest;
 import com.fleetpulse.fleet_api.web.dto.request.UpdateFleetRequest;
 import com.fleetpulse.fleet_api.web.dto.response.FleetResponse;
@@ -16,6 +18,8 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -26,6 +30,7 @@ import java.util.UUID;
 public class FleetController {
 
     private final FleetService fleetService;
+    private final CurrentUserResolver currentUserResolver;
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
@@ -48,7 +53,7 @@ public class FleetController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'FLEET_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'FLEET_MANAGER', 'NOTIFICATION_SERVICE')")
     @Operation(summary = "Get fleet by ID")
     public FleetResponse findById(@PathVariable UUID id) {
         return fleetService.findById(id);
@@ -80,9 +85,28 @@ public class FleetController {
     }
 
     @GetMapping("/stats")
-    @PreAuthorize("hasAnyRole('ADMIN','FLEET_Manager')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'FLEET_MANAGER')")
     @Operation(summary = "Fleet statistics")
     public FleetStatsResponse getStats() {
         return fleetService.getStats();
+    }
+
+    @PatchMapping("/{id}/manager")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Assign a fleet manager to a fleet")
+    public FleetResponse assignManager(@PathVariable UUID id,
+                                       @Valid @RequestBody AssignManagerRequest request) {
+        return fleetService.assignManager(id, request.managerId());
+    }
+
+    @GetMapping("/my-fleets")
+    @PreAuthorize("hasRole('FLEET_MANAGER')")
+    @Operation(summary = "List fleets managed by the current user")
+    public Page<FleetResponse> findMyFleets(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String search,
+            @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        var currentUser = currentUserResolver.resolve(jwt);
+        return fleetService.findMyFleets(currentUser.getId(), search, pageable);
     }
 }

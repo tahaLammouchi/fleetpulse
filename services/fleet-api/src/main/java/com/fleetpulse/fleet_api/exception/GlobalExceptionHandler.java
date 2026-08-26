@@ -58,6 +58,12 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", "Cloudinary error: " + ex.getMessage()));
     }
 
+    @ExceptionHandler(DuplicateActiveAlertException.class)
+    public ResponseEntity<Map<String, String>> handleDuplicateActiveAlert(DuplicateActiveAlertException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", ex.getMessage()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> handleGenericException(Exception ex) {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

@@ -1,9 +1,9 @@
+from unittest.mock import AsyncMock, patch
+
 import pytest
-from httpx import AsyncClient, ASGITransport
-from unittest.mock import patch, AsyncMock
+from httpx import ASGITransport, AsyncClient
 
 from app.main import app
-
 
 VALID_PAYLOAD = {
     "vehicle_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",

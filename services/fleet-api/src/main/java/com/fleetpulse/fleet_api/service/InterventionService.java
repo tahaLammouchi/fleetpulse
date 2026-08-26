@@ -26,7 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -163,6 +162,19 @@ public class InterventionService {
                 .where(InterventionSpecifications.hasAlert(alertId))
                 .and(InterventionSpecifications.hasStatus(status))
                 .and(InterventionSpecifications.hasTechnician(technicianId));
+        return interventionRepository.findAll(spec, pageable)
+                .map(interventionMapper::toResponse);
+    }
+
+    public Page<InterventionResponse> findMyFleetInterventions(UUID managerId, InterventionStatus status,
+                                                                UUID vehicleId, UUID technicianId,
+                                                                UUID fleetId, Pageable pageable) {
+        Specification<Intervention> spec = Specification
+                .where(InterventionSpecifications.hasManagerId(managerId))
+                .and(InterventionSpecifications.hasStatus(status))
+                .and(InterventionSpecifications.hasVehicle(vehicleId))
+                .and(InterventionSpecifications.hasTechnician(technicianId))
+                .and(InterventionSpecifications.hasFleetId(fleetId));
         return interventionRepository.findAll(spec, pageable)
                 .map(interventionMapper::toResponse);
     }

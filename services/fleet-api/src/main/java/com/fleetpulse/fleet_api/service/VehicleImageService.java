@@ -10,9 +10,9 @@ import com.fleetpulse.fleet_api.web.dto.request.UploadImageRequest;
 import com.fleetpulse.fleet_api.web.dto.response.UploadSignatureResponse;
 import com.fleetpulse.fleet_api.web.dto.response.VehicleImageResponse;
 import com.fleetpulse.fleet_api.web.mapper.VehicleImageMapper;
-import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;

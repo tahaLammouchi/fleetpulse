@@ -4,11 +4,7 @@ import com.fleetpulse.fleet_api.domain.entity.Alert;
 import com.fleetpulse.fleet_api.domain.entity.AppUser;
 import com.fleetpulse.fleet_api.domain.entity.Fleet;
 import com.fleetpulse.fleet_api.domain.entity.Vehicle;
-import com.fleetpulse.fleet_api.domain.enums.AlertStatus;
-import com.fleetpulse.fleet_api.domain.enums.UserRole;
-import com.fleetpulse.fleet_api.domain.enums.UserStatus;
-import com.fleetpulse.fleet_api.domain.enums.VehicleStatus;
-import com.fleetpulse.fleet_api.domain.enums.VehicleType;
+import com.fleetpulse.fleet_api.domain.enums.*;
 import com.fleetpulse.fleet_api.integration.AbstractIntegrationTest;
 import com.fleetpulse.fleet_api.integration.TestSecurityBeans;
 import com.fleetpulse.fleet_api.repository.AlertRepository;
@@ -33,7 +29,6 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @AutoConfigureMockMvc
@@ -153,6 +148,69 @@ class AlertControllerIT extends AbstractIntegrationTest {
     void shouldRejectTechnicianListingAlerts() {
         webTestClient.get()
                 .uri("/api/alerts")
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @Test
+    @WithMockUser(roles = "FLEET_MANAGER")
+    void shouldGetMyFleetAlerts() {
+        Fleet myFleet = new Fleet();
+        myFleet.setName("My Alert Fleet");
+        myFleet.setManager(fleetManager);
+        myFleet = fleetRepository.saveAndFlush(myFleet);
+
+        Vehicle myVehicle = new Vehicle();
+        myVehicle.setFleet(myFleet);
+        myVehicle.setLicensePlate("MY-ALT-001");
+        myVehicle.setVehicleType(VehicleType.CAR);
+        myVehicle.setStatus(VehicleStatus.ACTIVE);
+        myVehicle.setRegisteredAt(LocalDateTime.now());
+        myVehicle = vehicleRepository.saveAndFlush(myVehicle);
+
+        Alert myAlert = new Alert();
+        myAlert.setVehicle(myVehicle);
+        myAlert.setAnomalyScoreValue(0.9);
+        myAlert.setModelVersion("v1.0");
+        myAlert.setStatus(AlertStatus.NEW);
+        myAlert.setTriggeredAt(LocalDateTime.now());
+        alertRepository.saveAndFlush(myAlert);
+
+        webTestClient.get()
+                .uri("/api/alerts/my-fleet-alerts")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content").isArray()
+                .jsonPath("$.content.length()").isEqualTo(1);
+    }
+
+    @Test
+    @WithMockUser(roles = "FLEET_MANAGER")
+    void shouldReturnEmptyPageWhenManagerHasNoAlerts() {
+        AppUser emptyManager = new AppUser();
+        emptyManager.setKeycloakId("kc-empty-alert-mgr");
+        emptyManager.setEmail("emptyalert@test.com");
+        emptyManager.setFullName("Empty Alert Manager");
+        emptyManager.setRole(UserRole.FLEET_MANAGER);
+        emptyManager.setStatus(UserStatus.ENABLED);
+        emptyManager = appUserRepository.saveAndFlush(emptyManager);
+        when(currentUserResolver.resolve(any())).thenReturn(emptyManager);
+
+        webTestClient.get()
+                .uri("/api/alerts/my-fleet-alerts")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content").isArray()
+                .jsonPath("$.content.length()").isEqualTo(0);
+    }
+
+    @Test
+    @WithMockUser(roles = "TECHNICIAN")
+    void shouldRejectTechnicianAccessingMyFleetAlerts() {
+        webTestClient.get()
+                .uri("/api/alerts/my-fleet-alerts")
                 .exchange()
                 .expectStatus().isForbidden();
     }

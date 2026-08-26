@@ -1,8 +1,11 @@
 package com.fleetpulse.fleet_api.service;
 
+import com.fleetpulse.fleet_api.domain.entity.AppUser;
 import com.fleetpulse.fleet_api.domain.entity.Fleet;
+import com.fleetpulse.fleet_api.domain.enums.UserRole;
 import com.fleetpulse.fleet_api.exception.BusinessRuleViolationException;
 import com.fleetpulse.fleet_api.exception.ResourceNotFoundException;
+import com.fleetpulse.fleet_api.repository.AppUserRepository;
 import com.fleetpulse.fleet_api.repository.FleetRepository;
 import com.fleetpulse.fleet_api.repository.VehicleRepository;
 import com.fleetpulse.fleet_api.specification.FleetSpecifications;
@@ -27,6 +30,7 @@ public class FleetService {
 
     private final FleetRepository fleetRepository;
     private final VehicleRepository vehicleRepository;
+    private final AppUserRepository appUserRepository;
     private final FleetMapper fleetMapper;
     private final VehicleMapper vehicleMapper;
 
@@ -88,5 +92,35 @@ public class FleetService {
                 .limit(10)
                 .toList();
         return new FleetStatsResponse(totalFleets, top);
+    }
+
+    @Transactional
+    public FleetResponse assignManager(UUID fleetId, UUID managerId) {
+        Fleet fleet = fleetRepository.findById(fleetId)
+                .orElseThrow(() -> new ResourceNotFoundException("Fleet", fleetId));
+        AppUser manager = appUserRepository.findById(managerId)
+                .orElseThrow(() -> new ResourceNotFoundException("AppUser", managerId));
+        if (manager.getRole() != UserRole.FLEET_MANAGER) {
+            throw new BusinessRuleViolationException(
+                    "User " + managerId + " does not have FLEET_MANAGER role");
+        }
+        fleet.setManager(manager);
+        fleet = fleetRepository.save(fleet);
+        return fleetMapper.toResponseWithCount(fleet, vehicleRepository.countByFleetId(fleet.getId()));
+    }
+
+    public Page<FleetResponse> findMyFleets(UUID managerId, String search, Pageable pageable) {
+        Specification<Fleet> spec = Specification
+                .where(FleetSpecifications.hasManagerId(managerId))
+                .and(FleetSpecifications.nameContains(search));
+        return fleetRepository.findAll(spec, pageable)
+                .map(f -> fleetMapper.toResponseWithCount(f, vehicleRepository.countByFleetId(f.getId())));
+    }
+
+    public boolean isManagedBy(UUID fleetId, UUID managerId) {
+        Specification<Fleet> spec = Specification
+                .where(FleetSpecifications.hasManagerId(managerId))
+                .and((root, query, cb) -> cb.equal(root.get("id"), fleetId));
+        return fleetRepository.count(spec) > 0;
     }
 }

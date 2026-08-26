@@ -37,4 +37,16 @@ public class InterventionSpecifications {
                 ? null
                 : cb.equal(root.get("alert").get("id"), alertId);
     }
+
+    public static Specification<Intervention> hasManagerId(UUID managerId) {
+        return (root, query, cb) -> managerId == null
+                ? null
+                : cb.equal(root.get("vehicle").get("fleet").get("manager").get("id"), managerId);
+    }
+
+    public static Specification<Intervention> hasFleetId(UUID fleetId) {
+        return (root, query, cb) -> fleetId == null
+                ? null
+                : cb.equal(root.get("vehicle").get("fleet").get("id"), fleetId);
+    }
 }

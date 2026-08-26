@@ -3,7 +3,6 @@ package com.fleetpulse.fleet_api.specification;
 import com.fleetpulse.fleet_api.domain.entity.Vehicle;
 import com.fleetpulse.fleet_api.domain.enums.VehicleStatus;
 import com.fleetpulse.fleet_api.domain.enums.VehicleType;
-import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.UUID;
@@ -44,5 +43,11 @@ public class VehicleSpecifications {
         return (root, query, cb) -> status == null
                 ? null
                 : cb.equal(root.get("status"), status);
+    }
+
+    public static Specification<Vehicle> hasManagerId(UUID managerId) {
+        return (root, query, cb) -> managerId == null
+                ? null
+                : cb.equal(root.get("fleet").get("manager").get("id"), managerId);
     }
 }

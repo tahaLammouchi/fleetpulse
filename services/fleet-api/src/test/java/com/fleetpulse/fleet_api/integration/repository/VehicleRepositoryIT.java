@@ -1,21 +1,26 @@
 package com.fleetpulse.fleet_api.integration.repository;
 
+import com.fleetpulse.fleet_api.domain.entity.AppUser;
 import com.fleetpulse.fleet_api.domain.entity.Fleet;
 import com.fleetpulse.fleet_api.domain.entity.Vehicle;
+import com.fleetpulse.fleet_api.domain.enums.UserRole;
+import com.fleetpulse.fleet_api.domain.enums.UserStatus;
 import com.fleetpulse.fleet_api.domain.enums.VehicleStatus;
 import com.fleetpulse.fleet_api.domain.enums.VehicleType;
 import com.fleetpulse.fleet_api.integration.AbstractIntegrationTest;
+import com.fleetpulse.fleet_api.repository.AppUserRepository;
 import com.fleetpulse.fleet_api.repository.FleetRepository;
 import com.fleetpulse.fleet_api.repository.VehicleRepository;
+import com.fleetpulse.fleet_api.specification.VehicleSpecifications;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.LocalDateTime;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -30,6 +35,9 @@ class VehicleRepositoryIT extends AbstractIntegrationTest {
 
     @Autowired
     private FleetRepository fleetRepository;
+
+    @Autowired
+    private AppUserRepository appUserRepository;
 
     @Test
     void shouldSaveAndFindVehicle() {
@@ -114,6 +122,41 @@ class VehicleRepositoryIT extends AbstractIntegrationTest {
         assertThat(saved.getBrand()).isEqualTo("Renault");
         assertThat(saved.getModel()).isEqualTo("Master");
         assertThat(saved.getStatus()).isEqualTo(VehicleStatus.ACTIVE);
+    }
+
+    @Test
+    void shouldFilterVehiclesByManagerId() {
+        AppUser manager1 = createManager("kc-mgr-v1", "mgrv1@test.com");
+        AppUser manager2 = createManager("kc-mgr-v2", "mgrv2@test.com");
+
+        Fleet fleet1 = createFleet("Manager1 Vehicle Fleet");
+        fleet1.setManager(manager1);
+        fleetRepository.saveAndFlush(fleet1);
+
+        Fleet fleet2 = createFleet("Manager2 Vehicle Fleet");
+        fleet2.setManager(manager2);
+        fleetRepository.saveAndFlush(fleet2);
+
+        createVehicle(fleet1, "MGR1-01", VehicleType.CAR);
+        createVehicle(fleet1, "MGR1-02", VehicleType.VAN);
+        createVehicle(fleet2, "MGR2-01", VehicleType.TRUCK);
+
+        Specification<Vehicle> spec = VehicleSpecifications.hasManagerId(manager1.getId());
+        var results = vehicleRepository.findAll(spec, PageRequest.of(0, 10));
+
+        assertThat(results.getTotalElements()).isEqualTo(2);
+        assertThat(results.getContent()).extracting(Vehicle::getLicensePlate)
+                .containsExactlyInAnyOrder("MGR1-01", "MGR1-02");
+    }
+
+    private AppUser createManager(String keycloakId, String email) {
+        AppUser user = new AppUser();
+        user.setKeycloakId(keycloakId);
+        user.setEmail(email);
+        user.setFullName("Manager " + keycloakId);
+        user.setRole(UserRole.FLEET_MANAGER);
+        user.setStatus(UserStatus.ENABLED);
+        return appUserRepository.saveAndFlush(user);
     }
 
     private Fleet createFleet(String name) {

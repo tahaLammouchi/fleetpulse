@@ -1,19 +1,37 @@
+# app/config.py
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    rabbitmq_host: str = "localhost"
-    rabbitmq_port: int = 5672
-    rabbitmq_user: str
-    rabbitmq_password: str
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
-    service_name: str
+    # RabbitMQ
+    rabbitmq_url: str
+    alerts_exchange: str
+    alerts_queue: str
+    alerts_dlx: str
+    alerts_dlq: str
 
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
+    # Fleet API
+    fleet_api_url: str
+
+    # Keycloak
+    keycloak_url: str
+    keycloak_realm: str
+    keycloak_client_id: str
+    keycloak_client_secret: str
+
+    # SMTP
+    smtp_host: str
+    smtp_port: int
+    smtp_username: str
+    smtp_password: str
+    smtp_use_tls: bool
+    email_from_address: str
+    email_from_name: str
+
+    # Dashboard (lien dans l'email)
+    frontend_base_url: str
 
 
 settings = Settings()

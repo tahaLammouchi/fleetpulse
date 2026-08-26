@@ -50,4 +50,16 @@ public class NotificationHistoryService {
         nh = repository.save(nh);
         return mapper.toResponse(nh);
     }
+
+    public Page<NotificationHistoryResponse> findMyFleetNotifications(UUID managerId, UUID alertId,
+                                                                      NotificationStatus status,
+                                                                      UUID fleetId,
+                                                                      Pageable pageable) {
+        Specification<NotificationHistory> spec = Specification
+                .where(NotificationHistorySpecifications.hasManagerId(managerId))
+                .and(NotificationHistorySpecifications.hasAlert(alertId))
+                .and(NotificationHistorySpecifications.hasStatus(status))
+                .and(NotificationHistorySpecifications.hasFleetId(fleetId));
+        return repository.findAll(spec, pageable).map(mapper::toResponse);
+    }
 }

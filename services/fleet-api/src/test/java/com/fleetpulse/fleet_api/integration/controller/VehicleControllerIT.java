@@ -1,15 +1,20 @@
 package com.fleetpulse.fleet_api.integration.controller;
 
+import com.fleetpulse.fleet_api.domain.entity.AppUser;
 import com.fleetpulse.fleet_api.domain.entity.Fleet;
 import com.fleetpulse.fleet_api.domain.entity.Vehicle;
 import com.fleetpulse.fleet_api.domain.entity.VehicleImage;
+import com.fleetpulse.fleet_api.domain.enums.UserRole;
+import com.fleetpulse.fleet_api.domain.enums.UserStatus;
 import com.fleetpulse.fleet_api.domain.enums.VehicleStatus;
 import com.fleetpulse.fleet_api.domain.enums.VehicleType;
 import com.fleetpulse.fleet_api.integration.AbstractIntegrationTest;
 import com.fleetpulse.fleet_api.integration.TestSecurityBeans;
+import com.fleetpulse.fleet_api.repository.AppUserRepository;
 import com.fleetpulse.fleet_api.repository.FleetRepository;
 import com.fleetpulse.fleet_api.repository.VehicleImageRepository;
 import com.fleetpulse.fleet_api.repository.VehicleRepository;
+import com.fleetpulse.fleet_api.security.CurrentUserResolver;
 import com.fleetpulse.fleet_api.service.CloudinaryService;
 import com.fleetpulse.fleet_api.web.dto.response.UploadSignatureResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,12 +57,19 @@ class VehicleControllerIT extends AbstractIntegrationTest {
     @Autowired
     private VehicleImageRepository vehicleImageRepository;
 
+    @Autowired
+    private AppUserRepository appUserRepository;
+
     @MockitoBean
     private CloudinaryService cloudinaryService;
+
+    @MockitoBean
+    private CurrentUserResolver currentUserResolver;
 
     private WebTestClient webTestClient;
 
     private UUID fleetId;
+    private AppUser fleetManager;
 
     @BeforeEach
     void initWebTestClient() {
@@ -70,6 +82,16 @@ class VehicleControllerIT extends AbstractIntegrationTest {
         fleet.setName("Controller Test Fleet");
         fleet = fleetRepository.saveAndFlush(fleet);
         fleetId = fleet.getId();
+
+        fleetManager = new AppUser();
+        fleetManager.setKeycloakId("fm-subject-veh-001");
+        fleetManager.setEmail("fm-veh@test.com");
+        fleetManager.setFullName("Vehicle Fleet Manager");
+        fleetManager.setRole(UserRole.FLEET_MANAGER);
+        fleetManager.setStatus(UserStatus.ENABLED);
+        fleetManager = appUserRepository.saveAndFlush(fleetManager);
+
+        when(currentUserResolver.resolve(any())).thenReturn(fleetManager);
     }
 
     @Test
@@ -269,6 +291,91 @@ class VehicleControllerIT extends AbstractIntegrationTest {
                         """)
                 .exchange()
                 .expectStatus().isForbidden();
+    }
+
+    @Test
+    @WithMockUser(roles = "FLEET_MANAGER")
+    void shouldGetMyFleetVehicles() {
+        Fleet myFleet = new Fleet();
+        myFleet.setName("My Vehicle Fleet");
+        myFleet.setManager(fleetManager);
+        myFleet = fleetRepository.saveAndFlush(myFleet);
+
+        createVehicleInFleet(myFleet, "MY-001");
+        createVehicleInFleet(myFleet, "MY-002");
+
+        webTestClient.get()
+                .uri("/api/vehicles/my-fleet-vehicles")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content").isArray()
+                .jsonPath("$.content.length()").isEqualTo(2);
+    }
+
+    @Test
+    @WithMockUser(roles = "FLEET_MANAGER")
+    void shouldReturnEmptyPageWhenManagerHasNoVehicles() {
+        AppUser emptyManager = createManager("kc-empty-veh-mgr", "emptyveh@test.com");
+        when(currentUserResolver.resolve(any())).thenReturn(emptyManager);
+
+        webTestClient.get()
+                .uri("/api/vehicles/my-fleet-vehicles")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content").isArray()
+                .jsonPath("$.content.length()").isEqualTo(0);
+    }
+
+    @Test
+    @WithMockUser(roles = "FLEET_MANAGER")
+    void shouldReturnEmptyForUnmanagedFleetId() {
+        Fleet unmanagedFleet = new Fleet();
+        unmanagedFleet.setName("Unmanaged Fleet");
+        unmanagedFleet = fleetRepository.saveAndFlush(unmanagedFleet);
+
+        createVehicleInFleet(unmanagedFleet, "UNM-001");
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/vehicles/my-fleet-vehicles")
+                        .queryParam("fleetId", unmanagedFleet.getId())
+                        .build())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content").isArray()
+                .jsonPath("$.content.length()").isEqualTo(0);
+    }
+
+    @Test
+    @WithMockUser(roles = "TECHNICIAN")
+    void shouldRejectTechnicianAccessingMyFleetVehicles() {
+        webTestClient.get()
+                .uri("/api/vehicles/my-fleet-vehicles")
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    private AppUser createManager(String keycloakId, String email) {
+        AppUser user = new AppUser();
+        user.setKeycloakId(keycloakId);
+        user.setEmail(email);
+        user.setFullName("Manager " + keycloakId);
+        user.setRole(UserRole.FLEET_MANAGER);
+        user.setStatus(UserStatus.ENABLED);
+        return appUserRepository.saveAndFlush(user);
+    }
+
+    private Vehicle createVehicleInFleet(Fleet fleet, String plate) {
+        Vehicle vehicle = new Vehicle();
+        vehicle.setFleet(fleet);
+        vehicle.setLicensePlate(plate);
+        vehicle.setVehicleType(VehicleType.CAR);
+        vehicle.setStatus(VehicleStatus.ACTIVE);
+        vehicle.setRegisteredAt(LocalDateTime.now());
+        return vehicleRepository.saveAndFlush(vehicle);
     }
 
     private Vehicle createVehicle(String plate) {

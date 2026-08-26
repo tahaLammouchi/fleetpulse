@@ -5,7 +5,6 @@ import com.fleetpulse.fleet_api.service.AlertThresholdService;
 import com.fleetpulse.fleet_api.web.dto.request.CreateThresholdRequest;
 import com.fleetpulse.fleet_api.web.dto.response.AlertThresholdResponse;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -23,7 +22,7 @@ public class AlertThresholdController {
     private final AlertThresholdService alertThresholdService;
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN,ALERTING_SERVICE')")
     @Operation(summary = "List alert thresholds")
     public List<AlertThresholdResponse> findAll(
             @RequestParam(required = false) VehicleType vehicleType,
