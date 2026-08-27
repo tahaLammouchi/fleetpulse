@@ -3,12 +3,13 @@ import json
 import logging
 
 import aio_pika
+import aiosmtplib
 from aio_pika import ExchangeType
 from pydantic import ValidationError
 
 from app.config import settings
 from app.email_sender import send_alert_email
-from app.fleet_api_client import get_vehicle_detail, get_fleet_manager
+from app.fleet_api_client import get_fleet_manager, get_vehicle_detail
 from app.history_publisher import record_notification_history
 from app.schemas import AlertEvent, CreateNotificationHistoryRequest
 
@@ -58,7 +59,7 @@ async def on_alert_message(message: aio_pika.IncomingMessage) -> None:
         try:
             await send_alert_email(alert, vehicle, manager)
             status = "SENT"
-        except Exception as e:
+        except (aiosmtplib.SMTPException, OSError) as e:
             logger.error("Échec d'envoi d'email à %s pour alerte %s: %s",
                          manager.email, alert.alert_id, e)
             status = "FAILED"

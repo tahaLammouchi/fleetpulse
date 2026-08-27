@@ -1,10 +1,14 @@
 # app/threshold_client.py
 import logging
 import time
-from typing import Optional
 
 import httpx
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from app.auth_client import get_auth_headers
 from app.config import settings
@@ -20,13 +24,13 @@ class ThresholdCache:
     """
 
     def __init__(self):
-        self._cache: dict[tuple[Optional[str], str], float] = {}
+        self._cache: dict[tuple[str | None, str], float] = {}
         self._last_refresh: float = 0.0
 
     def is_stale(self) -> bool:
         return (time.time() - self._last_refresh) > settings.threshold_cache_ttl_seconds
 
-    def get(self, vehicle_type: Optional[str], model_version: str) -> Optional[float]:
+    def get(self, vehicle_type: str | None, model_version: str) -> float | None:
         specific = self._cache.get((vehicle_type, model_version))
         if specific is not None:
             return specific
@@ -60,7 +64,7 @@ async def _fetch_thresholds_from_fleet_api() -> list[AlertThresholdResponse]:
         return [AlertThresholdResponse(**item) for item in response.json()]
 
 
-async def get_threshold(vehicle_type: Optional[str], model_version: str) -> float:
+async def get_threshold(vehicle_type: str | None, model_version: str) -> float:
     if _cache.is_stale() or not _cache._cache:
         try:
             thresholds = await _fetch_thresholds_from_fleet_api()

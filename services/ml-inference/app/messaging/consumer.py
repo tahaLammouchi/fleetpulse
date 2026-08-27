@@ -4,12 +4,13 @@ import logging
 
 import aio_pika
 from aio_pika import ExchangeType
+from pydantic import ValidationError
+
 from app.config import settings
 from app.feature_extraction import extract_features
 from app.messaging.publisher import publish_anomaly_score
 from app.schemas import AnomalyScoreEvent, TelemetryEvent
 from models.model_loader import ModelBundle
-from pydantic import ValidationError
 
 logger = logging.getLogger("ml-inference.consumer")
 

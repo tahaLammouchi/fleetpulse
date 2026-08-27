@@ -4,7 +4,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-
 CONTRACTS_DIR = Path(__file__).resolve().parents[3] / "contracts"
 
 

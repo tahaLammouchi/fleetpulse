@@ -2,8 +2,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.messaging.consumer import start_consumer
 from app.health import router as health_router
+from app.messaging.consumer import start_consumer
 
 
 @asynccontextmanager

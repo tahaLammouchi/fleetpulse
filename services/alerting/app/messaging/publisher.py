@@ -1,5 +1,6 @@
 # app/publisher.py
 import logging
+
 import aio_pika
 from aio_pika import ExchangeType
 
@@ -60,6 +61,5 @@ async def publish_alert_created(alert: AlertResponse, threshold: float) -> None:
 
 
 async def close_publisher():
-    global _connection
     if _connection and not _connection.is_closed:
         await _connection.close()

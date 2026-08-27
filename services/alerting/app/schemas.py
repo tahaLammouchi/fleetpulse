@@ -1,8 +1,9 @@
 # app/schemas.py
-from pydantic import BaseModel, Field
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
-from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
 
 
 class AnomalyScoreEvent(BaseModel):
@@ -19,7 +20,7 @@ class AnomalyScoreEvent(BaseModel):
 class AlertThresholdResponse(BaseModel):
     """Miroir de la réponse GET /api/alert-thresholds."""
     id: UUID
-    vehicleType: Optional[str] = None
+    vehicleType: str | None = None
     modelVersion: str
     thresholdValue: float
     updatedAt: datetime

@@ -1,8 +1,8 @@
-from locust import HttpUser, task, between
-
 import random
 import uuid
 from datetime import datetime, timezone
+
+from locust import HttpUser, between, task
 
 
 class IngestionLoadTest(HttpUser):

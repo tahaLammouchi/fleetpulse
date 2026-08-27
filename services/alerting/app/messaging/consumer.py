@@ -6,7 +6,7 @@ import aio_pika
 from aio_pika import ExchangeType
 from pydantic import ValidationError
 
-from app.alert_client import create_alert, DuplicateAlertError
+from app.alert_client import DuplicateAlertError, create_alert
 from app.config import settings
 from app.messaging.publisher import publish_alert_created
 from app.schemas import AnomalyScoreEvent, CreateAlertRequest

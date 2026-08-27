@@ -1,11 +1,17 @@
 # app/alert_client.py
 import logging
+
 import httpx
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from app.auth_client import get_auth_headers
 from app.config import settings
-from app.schemas import AlertCreateResult, CreateAlertRequest, AlertResponse
+from app.schemas import AlertCreateResult, AlertResponse, CreateAlertRequest
 
 logger = logging.getLogger("alerting.alert_client")
 

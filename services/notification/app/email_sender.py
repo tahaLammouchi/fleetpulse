@@ -1,12 +1,13 @@
 # app/email_sender.py
 import logging
-from pathlib import Path
-from jinja2 import Environment, FileSystemLoader
-import aiosmtplib
 from email.message import EmailMessage
+from pathlib import Path
+
+import aiosmtplib
+from jinja2 import Environment, FileSystemLoader
 
 from app.config import settings
-from app.schemas import AlertEvent, VehicleDetail, ManagerContact
+from app.schemas import AlertEvent, ManagerContact, VehicleDetail
 
 logger = logging.getLogger("notification.email_sender")
 

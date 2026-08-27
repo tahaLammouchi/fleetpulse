@@ -1,8 +1,13 @@
 # app/vehicle_client.py
 import logging
-from typing import Optional
+
 import httpx
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from app.auth_client import get_auth_headers
 from app.config import settings
@@ -18,7 +23,7 @@ _vehicle_type_cache: dict[str, str] = {}
     retry=retry_if_exception_type(httpx.TransportError),
     reraise=True,
 )
-async def get_vehicle_type(vehicle_id) -> Optional[str]:
+async def get_vehicle_type(vehicle_id) -> str | None:
     vehicle_id_str = str(vehicle_id)
     if vehicle_id_str in _vehicle_type_cache:
         return _vehicle_type_cache[vehicle_id_str]

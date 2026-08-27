@@ -4,8 +4,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.messaging.consumer import get_model_bundle, start_consumer
 from app.health import router as health_router
+from app.messaging.consumer import get_model_bundle, start_consumer
 from app.messaging.publisher import close_publisher
 
 logging.basicConfig(level=logging.INFO)

@@ -1,8 +1,8 @@
 # app/schemas.py
-from pydantic import BaseModel, Field
 from datetime import datetime
 from uuid import UUID
-from typing import Optional
+
+from pydantic import BaseModel, Field
 
 
 class EnvironmentData(BaseModel):
@@ -42,7 +42,7 @@ class TelemetryEvent(BaseModel):
     mileage: float = Field(ge=0)
     environment: EnvironmentData
     sensors: SensorsData
-    anomaly_type: Optional[str] = None  # présent uniquement sur les lectures anormales du simulateur
+    anomaly_type: str | None = None  # présent uniquement sur les lectures anormales du simulateur
 
     class Config:
         extra = "forbid"

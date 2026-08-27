@@ -1,9 +1,9 @@
 # training/train_model.py
 
+import joblib
 import pandas as pd
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
-import joblib
 
 
 def prepare_features(df: pd.DataFrame):

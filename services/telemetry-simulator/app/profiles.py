@@ -1,8 +1,7 @@
 # app/profiles.py
 
 import random
-from typing import Dict, Any
-
+from typing import Any
 
 # ============================================================
 # Vehicle profiles
@@ -224,7 +223,7 @@ def initial_mileage_for(vehicle_type: str) -> float:
 # Environment generation / evolution
 # ============================================================
 
-def generate_environment(previous: Dict[str, Any] | None = None) -> Dict[str, Any]:
+def generate_environment(previous: dict[str, Any] | None = None) -> dict[str, Any]:
     """
     Génère ou fait évoluer les conditions environnementales.
 
@@ -323,7 +322,7 @@ def generate_normal_reading(
     vehicle_type: str,
     current_mileage: float,
     elapsed_seconds: float,
-    environment: Dict[str, Any] | None = None,
+    environment: dict[str, Any] | None = None,
 ) -> dict:
     """
     Generate a realistic normal telemetry reading.
@@ -474,7 +473,7 @@ def generate_anomaly_reading(
     vehicle_type: str,
     current_mileage: float,
     elapsed_seconds: float,
-    environment: Dict[str, Any] | None = None,
+    environment: dict[str, Any] | None = None,
 ) -> dict:
     """
     Generate a telemetry reading containing an artificial mechanical

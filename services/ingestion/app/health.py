@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+
 from app.publisher import get_channel
 
 router = APIRouter()
@@ -12,5 +13,5 @@ async def readyz():
     try:
         await get_channel()
         return {"status": "ready"}
-    except Exception:
+    except OSError:
         return {"status": "not_ready"}, 503

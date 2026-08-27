@@ -1,8 +1,9 @@
 from fastapi import FastAPI, HTTPException, status
 from pydantic import ValidationError
-from app.schemas import TelemetryEvent
-from app.publisher import publish_telemetry
+
 from app.health import router as health_router
+from app.publisher import publish_telemetry
+from app.schemas import TelemetryEvent
 
 app = FastAPI(title="Ingestion Service")
 app.include_router(health_router)

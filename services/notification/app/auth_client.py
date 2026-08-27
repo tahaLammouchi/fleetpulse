@@ -1,6 +1,7 @@
 # app/auth_client.py
-import time
 import logging
+import time
+
 import httpx
 
 from app.config import settings

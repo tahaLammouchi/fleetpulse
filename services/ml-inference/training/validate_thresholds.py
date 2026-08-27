@@ -1,6 +1,7 @@
 # training/validate_thresholds.py
 from sklearn.metrics import classification_report
 
+
 def validate_against_synthetic_anomalies(features_df, y_true_column="is_synthetic_anomaly"):
     """
     Si vous avez gardé une trace des anomalies injectées par le simulateur

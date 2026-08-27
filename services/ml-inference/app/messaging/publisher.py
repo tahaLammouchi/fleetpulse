@@ -1,5 +1,6 @@
 # app/publisher.py
 import logging
+
 import aio_pika
 from aio_pika import ExchangeType
 
@@ -54,6 +55,5 @@ async def publish_anomaly_score(event: AnomalyScoreEvent) -> None:
 
 
 async def close_publisher():
-    global _connection
     if _connection and not _connection.is_closed:
         await _connection.close()
