@@ -41,7 +41,7 @@ public class NotificationHistoryController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('NOTIFICATION_SERVICE')")
+    @PreAuthorize("hasRole('NOTIFICATION_SERVICE')")
     @Operation(summary = "Create notification history")
     public ResponseEntity<NotificationHistoryResponse> create(@Valid @RequestBody CreateNotificationRequest request) {
         NotificationHistoryResponse response = notificationHistoryService.create(

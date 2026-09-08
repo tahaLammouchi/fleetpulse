@@ -95,7 +95,7 @@ public class AlertController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('SCOPE_service')")
+    @PreAuthorize("hasRole('ALERTING_SERVICE')")
     public ResponseEntity<AlertResponse> createAlert(
             @Valid @RequestBody CreateAlertRequest request
     ) {

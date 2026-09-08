@@ -20,6 +20,6 @@ public interface InterventionMapper {
     @Named("toSummaryIfPresent")
     default UserSummaryResponse toSummaryIfPresent(AppUser user) {
         if (user == null) return null;
-        return new UserSummaryResponse(user.getId(), user.getFullName());
+        return new UserSummaryResponse(user.getId(), user.getFullName(), user.getEmail());
     }
 }

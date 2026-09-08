@@ -18,9 +18,11 @@ async def get_service_token() -> str:
     async with httpx.AsyncClient(timeout=5.0) as client:
         response = await client.post(
             f"{settings.keycloak_url}/realms/{settings.keycloak_realm}/protocol/openid-connect/token",
+            auth=(
+                settings.keycloak_client_id,
+                settings.keycloak_client_secret,
+            ),
             data={
-                "client_id": settings.keycloak_client_id,
-                "client_secret": settings.keycloak_client_secret,
                 "grant_type": "client_credentials",
             },
         )

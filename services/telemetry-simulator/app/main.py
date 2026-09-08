@@ -21,7 +21,7 @@ logger = logging.getLogger("simulator.main")
 async def get_service_token() -> str:
     """
     Obtient un access token Keycloak avec
-    le flow client_credentials.
+    le flow client_credentials et HTTP Basic Auth.
     """
 
     token_url = (
@@ -34,11 +34,19 @@ async def get_service_token() -> str:
 
         response = await client.post(
             token_url,
+
+            # Même configuration que Postman :
+            # Authorization -> Basic Auth
+            auth=(
+                settings.keycloak_client_id,
+                settings.keycloak_client_secret,
+            ),
+
+            # Body -> x-www-form-urlencoded
             data={
-                "client_id": settings.keycloak_client_id,
-                "client_secret": settings.keycloak_client_secret,
                 "grant_type": "client_credentials",
             },
+
             timeout=settings.fleet_api_timeout_seconds,
         )
 

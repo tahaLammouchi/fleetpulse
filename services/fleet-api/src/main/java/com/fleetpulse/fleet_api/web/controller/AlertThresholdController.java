@@ -22,7 +22,7 @@ public class AlertThresholdController {
     private final AlertThresholdService alertThresholdService;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN,ALERTING_SERVICE')")
+    @PreAuthorize("hasAnyRole('ADMIN','ALERTING_SERVICE')")
     @Operation(summary = "List alert thresholds")
     public List<AlertThresholdResponse> findAll(
             @RequestParam(required = false) VehicleType vehicleType,

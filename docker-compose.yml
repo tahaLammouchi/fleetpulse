@@ -51,15 +51,15 @@ services:
     image: quay.io/keycloak/keycloak:25.0
     container_name: fleetpulse-keycloak
     restart: unless-stopped
-    command: start-dev --import-realm
+    command: start-dev
     environment:
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
-      KC_DB: dev-file 
+      KC_DB: dev-file
     ports:
       - "8081:8080"
     volumes:
-      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json
+      - keycloak_data:/opt/keycloak/data
     depends_on:
       - postgres
   
@@ -77,3 +77,4 @@ volumes:
   postgres_data:
   rabbitmq_data:
   mailhog_data:
+  keycloak_data:

@@ -23,7 +23,6 @@ class AlertThresholdResponse(BaseModel):
     vehicleType: str | None = None
     modelVersion: str
     thresholdValue: float
-    updatedAt: datetime
 
 
 class CreateAlertRequest(BaseModel):
