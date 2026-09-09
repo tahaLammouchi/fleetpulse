@@ -5,74 +5,112 @@ services:
   # ══════════════════════════════════════════════
   # PostgreSQL + TimescaleDB
   # ══════════════════════════════════════════════
+
   postgres:
     image: timescale/timescaledb:latest-pg16
     container_name: fleetpulse-postgres
     restart: unless-stopped
+
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
     ports:
       - "5432:5432"
+
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
+
   # ══════════════════════════════════════════════
-  # RabbitMQ avec plugin management UI
+  # RabbitMQ
   # ══════════════════════════════════════════════
+
   rabbitmq:
     image: rabbitmq:3.13-management
     container_name: fleetpulse-rabbitmq
     restart: unless-stopped
+
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+
     ports:
-      - "5672:5672"     # port AMQP (utilisé par les services)
-      - "15672:15672"   # interface web management UI
+      - "5672:5672"
+      - "15672:15672"
+
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "ping"]
       interval: 5s
       timeout: 5s
       retries: 5
 
+
   # ══════════════════════════════════════════════
-  # Keycloak (IAM)
+  # Keycloak
   # ══════════════════════════════════════════════
+
   keycloak:
     image: quay.io/keycloak/keycloak:25.0
     container_name: fleetpulse-keycloak
     restart: unless-stopped
+
     command: start-dev
+
     environment:
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
       KC_DB: dev-file
+
     ports:
       - "8081:8080"
+
     volumes:
       - keycloak_data:/opt/keycloak/data
+
     depends_on:
       - postgres
-  
+
+
   # ══════════════════════════════════════════════
-  # MailHog (SMTP)
+  # MailHog
   # ══════════════════════════════════════════════
+
   mailhog:
     image: mailhog/mailhog
+
     ports:
-      - "1025:1025"   # SMTP
-      - "8025:8025"   # UI web pour voir les emails reçus
+      - "1025:1025"
+      - "8025:8025"
+
     volumes:
       - mailhog_data:/data
+  
+  #══════════════════════════════════════════════
+  # OpenResty Gateway
+  #══════════════════════════════════════════════
+  gateway:
+   build:
+     context: ./gateway
+     dockerfile: Dockerfile
+   container_name: fleetpulse-gateway
+   restart: unless-stopped
+   ports:
+     - "8000:8000"
+   depends_on:
+     - fleet-api
+     - keycloak
+    
 volumes:
   postgres_data:
   rabbitmq_data:
