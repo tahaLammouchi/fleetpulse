@@ -1,6 +1,6 @@
 # FleetPulse — Project Status
 
-> Last updated: 2026-08-03
+> Last updated: 2026-10-10
 
 ## Overview
 
@@ -43,6 +43,12 @@ FleetPulse is a fleet monitoring platform built on Spring Boot 4 + PostgreSQL/Ti
 | `V5__create_telemetry_hypertable.sql` | `telemetry_readings` | Compression +7d, retention 90d, continuous aggregate `telemetry_hourly` |
 | `V6__create_anomaly_scores_hypertable.sql` | `anomaly_scores` | Compression +7d, retention 90d |
 
+### Business fields & references (V19)
+
+| Migration | Change |
+|---|---|
+| `V19__add_entity_fields_and_reference_sequences.sql` | Adds **nullable** columns `app_user.phone_number`, `app_user.date_of_birth`, `vehicle.year_of_construction`, `vehicle.fuel_type`, `vehicle.gearbox_type`, `alert.title`, `alert.ref`, `intervention.title`, `intervention.ref`; CHECK constraints + indexes on `fuel_type` / `gearbox_type`; partial unique indexes `uq_alert_ref` / `uq_intervention_ref`; sequences `alert_ref_seq` / `intervention_ref_seq` for reference generation. No backfill — existing rows keep `NULL`. |
+
 ---
 
 ## Java Domain Model
@@ -53,11 +59,11 @@ FleetPulse is a fleet monitoring platform built on Spring Boot 4 + PostgreSQL/Ti
 |---|---|---|
 | `DomainEntity` (MappedSuperclass) | — | `id` UUID, `createdAt`, `updatedAt` |
 | `Fleet` | `fleet` | `name` |
-| `AppUser` | `app_user` | `keycloakId`, `email`, `fullName`, `role` |
-| `Vehicle` | `vehicle` | `fleet` (FK), `licensePlate`, `brand`, `model`, `vehicleType`, `status`, `registeredAt` |
-| `Alert` | `alert` | `vehicle` (FK), `anomalyScoreValue`, `modelVersion`, `status`, `triggeredAt`, `acknowledgedAt`, `resolvedAt`, `acknowledgedBy` (FK) |
+| `AppUser` | `app_user` | `keycloakId`, `email`, `fullName`, `role`, `status`, `phoneNumber`, `dateOfBirth` |
+| `Vehicle` | `vehicle` | `fleet` (FK), `licensePlate`, `brand`, `model`, `vehicleType`, `status`, `registeredAt`, `yearOfConstruction`, `fuelType`, `gearboxType` |
+| `Alert` | `alert` | `vehicle` (FK), `anomalyScoreValue`, `modelVersion`, `status`, `title`, `ref`, `triggeredAt`, `acknowledgedAt`, `resolvedAt`, `acknowledgedBy` (FK) |
 | `AlertThreshold` | `alert_threshold` | `vehicleType`, `modelVersion`, `thresholdValue` |
-| `Intervention` | `intervention` | `vehicle` (FK), `technician` (FK), `alert` (FK), `status`, `description`, `technicianReport`, `openedAt`, `closedAt` |
+| `Intervention` | `intervention` | `vehicle` (FK), `technician` (FK), `alert` (FK), `status`, `title`, `ref`, `description`, `technicianReport`, `openedAt`, `closedAt` |
 | `NotificationHistory` | `notification_history` | `alert` (FK), `sentTo`, `channel`, `status`, `sentAt` |
 
 ### Enums
@@ -66,11 +72,24 @@ FleetPulse is a fleet monitoring platform built on Spring Boot 4 + PostgreSQL/Ti
 |---|---|
 | `VehicleType` | `VAN`, `TRUCK`, `CAR` |
 | `VehicleStatus` | `ACTIVE`, `MAINTENANCE`, `DECOMMISSIONED` |
+| `FuelType` | `DIESEL`, `PETROL`, `HYBRID`, `ELECTRIC` |
+| `GearboxType` | `MANUAL`, `AUTOMATIC` |
 | `UserRole` | `FLEET_MANAGER`, `TECHNICIAN`, `ADMIN` |
 | `AlertStatus` | `NEW`, `ACKNOWLEDGED`, `RESOLVED` |
 | `InterventionStatus` | `OPEN`, `IN_PROGRESS`, `CLOSED` |
 | `NotificationChannel` | `EMAIL`, `WEBHOOK` |
 | `NotificationStatus` | `SENT`, `FAILED` |
+
+### Business references
+
+New alerts and interventions receive an auto-generated business reference:
+
+- Format: `#ALT-0842-P0217` (alerts) / `#INT-0842-P0217` (interventions).
+- The numeric source is a PostgreSQL sequence (`alert_ref_seq` / `intervention_ref_seq`)
+  consumed via `SELECT nextval(...)`; `ReferenceGenerator` formats the value in the
+  service and sets it on the entity before persistence.
+- Uniqueness is enforced by the partial unique indexes `uq_alert_ref` /
+  `uq_intervention_ref` (`WHERE ref IS NOT NULL`); legacy rows keep `ref = NULL`.
 
 ---
 
@@ -108,8 +127,8 @@ Implemented via 8 controllers, 7 services, 7 repositories, 6 specification class
 
 | Endpoint | Method | Roles | Status |
 |---|---|---|---|
-| `/api/vehicles` | POST | ADMIN | ✅ 201/400/409 |
-| `/api/vehicles` | GET | ADMIN, FLEET_MANAGER | ✅ 200, search + filters (fleetId, vehicleType, status) + pagination |
+| `/api/vehicles` | POST | ADMIN | ✅ 201/400/409 (accepts yearOfConstruction, fuelType, gearboxType) |
+| `/api/vehicles` | GET | ADMIN, FLEET_MANAGER | ✅ 200, search + filters (fleetId, vehicleType, status, fuelType, gearboxType) + pagination |
 | `/api/vehicles/{id}` | GET | ADMIN, FLEET_MANAGER, TECHNICIAN | ✅ 200/404, role-based response (restricted for TECHNICIAN) |
 | `/api/vehicles/{id}` | PUT | ADMIN | ✅ 200/404/400 |
 | `/api/vehicles/{id}/status` | PATCH | ADMIN | ✅ 200/404/400 (validated transitions) |
@@ -121,7 +140,7 @@ Implemented via 8 controllers, 7 services, 7 repositories, 6 specification class
 
 | Endpoint | Method | Roles | Status |
 |---|---|---|---|
-| `/api/users` | POST | ADMIN | ✅ 201/409/502, Keycloak provision → local, rollback on failure |
+| `/api/users` | POST | ADMIN | ✅ 201/409/502, Keycloak provision → local, rollback on failure (accepts phoneNumber, dateOfBirth) |
 | `/api/users` | GET | ADMIN | ✅ 200, search (name/email) + role filter + pagination |
 | `/api/users/{id}` | GET | ADMIN | ✅ 200/404 |
 | `/api/users/{id}/role` | PATCH | ADMIN | ✅ 200/409 (last ADMIN guard), syncs Keycloak |
@@ -137,7 +156,7 @@ Implemented via 8 controllers, 7 services, 7 repositories, 6 specification class
 | `/api/alerts/{id}/acknowledge` | PATCH | FLEET_MANAGER | ✅ 200/409, identity from JWT |
 | `/api/alerts/{id}/resolve` | PATCH | FLEET_MANAGER | ✅ 200/409 (must be ACKNOWLEDGED first) |
 | `/api/alerts/{alertId}/interventions` | POST | FLEET_MANAGER | ✅ 201/404/409 (alert must not be NEW) |
-| `/api/alerts` | POST | SCOPE_service | ✅ 201 internal |
+| `/api/alerts` | POST | SCOPE_service | ✅ 201 internal, title stored + `ref` auto-generated (`#ALT-…`) |
 
 ### 5. AlertThreshold (`AlertThresholdController`)
 
@@ -150,7 +169,7 @@ Implemented via 8 controllers, 7 services, 7 repositories, 6 specification class
 
 | Endpoint | Method | Roles | Status |
 |---|---|---|---|
-| `/api/interventions` | POST | FLEET_MANAGER | ✅ 201 preventive (alertId=null) |
+| `/api/interventions` | POST | FLEET_MANAGER | ✅ 201 preventive (alertId=null), title stored + `ref` auto-generated (`#INT-…`) |
 | `/api/interventions` | GET | ADMIN, FLEET_MANAGER | ✅ 200, status + vehicleId + technicianId filters, pagination |
 | `/api/interventions/assigned-to-me` | GET | TECHNICIAN | ✅ 200, JWT-based ownership |
 | `/api/interventions/{id}` | GET | ADMIN, FLEET_MANAGER, TECHNICIAN | ✅ 200/403/404, ownership check for TECHNICIAN |
@@ -190,16 +209,17 @@ Implemented via 8 controllers, 7 services, 7 repositories, 6 specification class
 
 ### Specifications (6)
 - `FleetSpecifications` (nameContains)
-- `VehicleSpecifications` (hasFleet, plateContains, hasVehicleType, hasStatus)
+- `VehicleSpecifications` (hasFleet, plateContains, hasVehicleType, hasStatus, hasFuelType, hasGearboxType)
 - `AppUserSpecifications` (nameOrEmailContains, hasRole)
 - `AlertSpecifications` (statusIn, hasVehicle)
 - `InterventionSpecifications` (hasStatus, hasVehicle, hasTechnician, assignedTo)
 - `NotificationHistorySpecifications` (hasAlert, hasStatus)
 
-### Services (10)
+### Services (11)
 - `FleetService`, `VehicleService`, `AppUserService`, `AlertService`, `AlertThresholdService`, `InterventionService`, `NotificationHistoryService` — all CRUD
 - `KeycloakUserProvisioningService` — provision/update/disable Keycloak users
 - `TelemetryIngestionService`, `AnomalyScoreIngestionService` — JdbcTemplate inserts into hypertables
+- `ReferenceGenerator` — generates alert/intervention business references from PostgreSQL sequences
 
 ### Mappers (7 MapStruct)
 - `FleetMapper`, `VehicleMapper`, `UserMapper`, `AlertMapper`, `AlertThresholdMapper`, `InterventionMapper`, `NotificationHistoryMapper`
@@ -214,7 +234,7 @@ Implemented via 8 controllers, 7 services, 7 repositories, 6 specification class
 
 ## Testing
 
-Integration test suite (`src/test/java`) — **68 tests, all green** via `mvnw.cmd clean verify` (failsafe).
+Integration test suite (`src/test/java`) — **138 tests** via `mvnw.cmd clean verify` (failsafe). All DB/controller tests pass against the Testcontainers TimescaleDB; the 3 `messaging/*ConsumerIT` tests additionally require a RabbitMQ broker on `localhost:5672`.
 
 ### Infrastructure
 
@@ -232,15 +252,16 @@ Integration test suite (`src/test/java`) — **68 tests, all green** via `mvnw.c
 | Class | Focus |
 |---|---|
 | `controller/FleetControllerIT` | Fleet CRUD, stats, security roles |
-| `controller/VehicleControllerIT` | Vehicle CRUD, status transitions, telemetry |
-| `controller/AlertControllerIT` | Alert list/get, acknowledge/resolve, create intervention from alert |
+| `controller/VehicleControllerIT` | Vehicle CRUD, status transitions, telemetry, `fuelType`/`gearboxType` filters, new vehicle fields |
+| `controller/AlertControllerIT` | Alert list/get, acknowledge/resolve, create intervention from alert, create alert with generated `ref` + `title` |
 | `controller/AlertThresholdControllerIT` | Threshold list/create |
-| `controller/InterventionControllerIT` | Intervention create/list, role checks |
+| `controller/InterventionControllerIT` | Intervention create/list (title + generated `ref`), role checks |
 | `repository/FleetRepositoryIT` | Repo-level CRUD + filters |
-| `repository/VehicleRepositoryIT` | Repo-level CRUD + filters |
-| `repository/AlertRepositoryIT` | Delete guards (FK RESTRICT) |
+| `repository/VehicleRepositoryIT` | Repo-level CRUD + filters, new fields, `fuelType`/`gearboxType` specs |
+| `repository/AlertRepositoryIT` | Delete guards (FK RESTRICT), `ref` sequence/uniqueness, `title`/`ref` persistence |
 | `repository/AlertThresholdRepositoryIT` | Repo-level CRUD |
-| `repository/InterventionRepositoryIT` | Delete with `technician_id` `ON DELETE SET NULL` |
+| `repository/InterventionRepositoryIT` | Delete with `technician_id` `ON DELETE SET NULL`, `ref` sequence/uniqueness |
+| `repository/FlywayMigrationIT` | V19 columns + reference sequences applied |
 | `repository/AnomalyScoresIT` | Hypertable via JdbcTemplate |
 | `repository/TelemetryReadingsIT` | Hypertable via JdbcTemplate |
 

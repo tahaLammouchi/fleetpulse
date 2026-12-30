@@ -5,5 +5,6 @@ import java.util.UUID;
 public record CreateInterventionRequest(
         UUID vehicleId,
         UUID technicianId,
-        String description
+        String description,
+        String title
 ) {}

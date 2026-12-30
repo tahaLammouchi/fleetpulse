@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.client.MockMvcWebTestClient;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -82,6 +83,49 @@ class NotificationHistoryControllerIT extends AbstractIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.content").isArray();
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldFilterNotificationHistoryByFleetId() {
+        Fleet myFleet = new Fleet();
+        myFleet.setName("NH Filter Fleet");
+        myFleet = fleetRepository.saveAndFlush(myFleet);
+        UUID targetFleetId = myFleet.getId();
+
+        Vehicle myVehicle = new Vehicle();
+        myVehicle.setFleet(myFleet);
+        myVehicle.setLicensePlate("NH-FLT-001");
+        myVehicle.setVehicleType(VehicleType.CAR);
+        myVehicle.setStatus(VehicleStatus.ACTIVE);
+        myVehicle.setRegisteredAt(LocalDateTime.now());
+        myVehicle = vehicleRepository.saveAndFlush(myVehicle);
+
+        Alert myAlert = new Alert();
+        myAlert.setVehicle(myVehicle);
+        myAlert.setAnomalyScoreValue(0.85);
+        myAlert.setModelVersion("v1.0");
+        myAlert.setStatus(AlertStatus.NEW);
+        myAlert.setTriggeredAt(LocalDateTime.now());
+        myAlert = alertRepository.saveAndFlush(myAlert);
+
+        NotificationHistory nh = new NotificationHistory();
+        nh.setAlert(myAlert);
+        nh.setSentTo("tech@test.com");
+        nh.setChannel(NotificationChannel.EMAIL);
+        nh.setStatus(NotificationStatus.SENT);
+        nh.setSentAt(LocalDateTime.now());
+        notificationHistoryRepository.saveAndFlush(nh);
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder.path("/api/notifications-history")
+                        .queryParam("fleetId", targetFleetId.toString())
+                        .build())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content").isArray()
+                .jsonPath("$.content.length()").isEqualTo(1);
     }
 
     @Test

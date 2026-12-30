@@ -144,6 +144,55 @@ class AlertRepositoryIT extends AbstractIntegrationTest {
         assertThat(results.getTotalElements()).isEqualTo(2);
     }
 
+    @Test
+    void shouldGenerateMonotonicAlertRefSequence() {
+        long first = alertRepository.nextAlertRefSequence();
+        long second = alertRepository.nextAlertRefSequence();
+
+        assertThat(second).isGreaterThan(first);
+    }
+
+    @Test
+    void shouldPersistAlertTitleAndRef() {
+        Vehicle vehicle = createVehicle();
+        Alert alert = createAlert(vehicle, AlertStatus.NEW);
+        alert.setTitle("High temperature");
+        alert.setRef("#ALT-0000-P0001");
+        alertRepository.saveAndFlush(alert);
+
+        Alert reloaded = alertRepository.findById(alert.getId()).orElseThrow();
+        assertThat(reloaded.getTitle()).isEqualTo("High temperature");
+        assertThat(reloaded.getRef()).isEqualTo("#ALT-0000-P0001");
+    }
+
+    @Test
+    void shouldRejectDuplicateNonNullAlertRef() {
+        Vehicle vehicle = createVehicle();
+        Alert first = createAlert(vehicle, AlertStatus.NEW);
+        first.setRef("#ALT-9999-P9999");
+        alertRepository.saveAndFlush(first);
+
+        Alert second = new Alert();
+        second.setVehicle(vehicle);
+        second.setAnomalyScoreValue(0.6);
+        second.setModelVersion("v1.0");
+        second.setStatus(AlertStatus.NEW);
+        second.setTriggeredAt(LocalDateTime.now());
+        second.setRef("#ALT-9999-P9999");
+
+        assertThrows(DataIntegrityViolationException.class,
+                () -> alertRepository.saveAndFlush(second));
+    }
+
+    @Test
+    void shouldAllowMultipleNullAlertRefs() {
+        Vehicle vehicle = createVehicle();
+        createAlert(vehicle, AlertStatus.NEW);
+        createAlert(vehicle, AlertStatus.ACKNOWLEDGED);
+
+        assertThat(alertRepository.countByVehicleId(vehicle.getId())).isEqualTo(2);
+    }
+
     private AppUser createManager(String keycloakId, String email) {
         AppUser user = new AppUser();
         user.setKeycloakId(keycloakId);

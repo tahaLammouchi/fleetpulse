@@ -1,11 +1,14 @@
 package com.fleetpulse.fleet_api.service;
 
 import com.fleetpulse.fleet_api.domain.entity.AppUser;
+import com.fleetpulse.fleet_api.domain.enums.InterventionStatus;
 import com.fleetpulse.fleet_api.domain.enums.UserRole;
 import com.fleetpulse.fleet_api.domain.enums.UserStatus;
 import com.fleetpulse.fleet_api.exception.BusinessRuleViolationException;
 import com.fleetpulse.fleet_api.exception.ResourceNotFoundException;
 import com.fleetpulse.fleet_api.repository.AppUserRepository;
+import com.fleetpulse.fleet_api.repository.FleetRepository;
+import com.fleetpulse.fleet_api.repository.InterventionRepository;
 import com.fleetpulse.fleet_api.specification.AppUserSpecifications;
 import com.fleetpulse.fleet_api.web.dto.response.UserResponse;
 import com.fleetpulse.fleet_api.web.mapper.UserMapper;
@@ -17,6 +20,8 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -25,11 +30,14 @@ import java.util.UUID;
 public class AppUserService {
 
     private final AppUserRepository appUserRepository;
+    private final FleetRepository fleetRepository;
+    private final InterventionRepository interventionRepository;
     private final KeycloakUserProvisioningService keycloakService;
     private final UserMapper userMapper;
 
     @Transactional
-    public UserResponse create(String fullName, String email, UserRole role) {
+    public UserResponse create(String fullName, String email, UserRole role,
+                               String phoneNumber, LocalDate dateOfBirth) {
 
         if (appUserRepository.existsByEmail(email)) {
             throw new BusinessRuleViolationException("Email already exists: " + email);
@@ -59,6 +67,8 @@ public class AppUserService {
             user.setFullName(fullName);
             user.setRole(role);
             user.setStatus(UserStatus.ENABLED);
+            user.setPhoneNumber(phoneNumber);
+            user.setDateOfBirth(dateOfBirth);
 
             user = appUserRepository.save(user);
             return userMapper.toResponse(user);
@@ -83,20 +93,50 @@ public class AppUserService {
                 .orElseThrow(() -> new ResourceNotFoundException("AppUser", id));
         return userMapper.toResponse(user);
     }
+
     @Transactional
     public UserResponse updateRole(UUID id, UserRole newRole) {
         AppUser user = appUserRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("AppUser", id));
-        if (user.getRole() == UserRole.ADMIN && newRole != UserRole.ADMIN) {
-            long adminCount = appUserRepository.countByRole(UserRole.ADMIN);
-            if (adminCount <= 1) {
-                throw new BusinessRuleViolationException("Cannot demote the last ADMIN user");
-            }
+
+        if (user.getRole() == newRole) {
+            return userMapper.toResponse(user);
         }
+
+        validateRoleTransition(user);
+
         keycloakService.updateUserRole(user.getKeycloakId(), newRole);
         user.setRole(newRole);
         user = appUserRepository.save(user);
         return userMapper.toResponse(user);
+    }
+
+    private void validateRoleTransition(AppUser user) {
+        switch (user.getRole()) {
+            case ADMIN -> {
+                long activeAdminCount = appUserRepository.countByRoleAndStatus(UserRole.ADMIN, UserStatus.ENABLED);
+                if (activeAdminCount <= 1) {
+                    throw new BusinessRuleViolationException("Impossible de rétrograder le dernier administrateur actif.");
+                }
+            }
+            case FLEET_MANAGER -> {
+                long managedFleetCount = fleetRepository.countByManagerId(user.getId());
+                if (managedFleetCount > 0) {
+                    throw new BusinessRuleViolationException(
+                            "Impossible de changer le rôle : " + managedFleetCount
+                                    + " flotte(s) encore gérée(s) par cet utilisateur. Réassignez-les d'abord à un autre manager.");
+                }
+            }
+            case TECHNICIAN -> {
+                long activeInterventionCount = interventionRepository.countByTechnicianIdAndStatusIn(
+                        user.getId(), List.of(InterventionStatus.OPEN, InterventionStatus.IN_PROGRESS));
+                if (activeInterventionCount > 0) {
+                    throw new BusinessRuleViolationException(
+                            "Impossible de changer le rôle : " + activeInterventionCount
+                                    + " intervention(s) active(s) assignée(s). Réassignez-les d'abord ou attendez leur clôture.");
+                }
+            }
+        }
     }
 
     @Transactional

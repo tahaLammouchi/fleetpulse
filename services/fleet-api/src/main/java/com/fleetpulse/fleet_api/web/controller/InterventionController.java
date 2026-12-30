@@ -42,7 +42,8 @@ public class InterventionController {
         InterventionResponse response = interventionService.create(
                 request.vehicleId(),
                 request.technicianId(),
-                request.description()
+                request.description(),
+                request.title()
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -54,8 +55,9 @@ public class InterventionController {
             @RequestParam(required = false) InterventionStatus status,
             @RequestParam(required = false) UUID vehicleId,
             @RequestParam(required = false) UUID technicianId,
+            @RequestParam(required = false) UUID fleetId,
             @PageableDefault(sort = "openedAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return interventionService.findAll(status, vehicleId, technicianId, pageable);
+        return interventionService.findAll(status, vehicleId, technicianId, fleetId, pageable);
     }
 
     @GetMapping("/by-alert")

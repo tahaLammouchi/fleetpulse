@@ -43,8 +43,9 @@ public class AlertController {
     public Page<AlertResponse> findAll(
             @RequestParam(required = false) List<AlertStatus> status,
             @RequestParam(required = false) UUID vehicleId,
+            @RequestParam(required = false) UUID fleetId,
             @PageableDefault(sort = "triggeredAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return alertService.findAll(status, vehicleId, pageable);
+        return alertService.findAll(status, vehicleId, fleetId, pageable);
     }
 
     @GetMapping("/acknowledged")
@@ -90,7 +91,7 @@ public class AlertController {
     public ResponseEntity<InterventionResponse> createIntervention(
             @PathVariable UUID alertId,
             @Valid @RequestBody CreateInterventionRequest request) {
-        var response = interventionService.createFromAlert(alertId, request.technicianId(), request.description());
+        var response = interventionService.createFromAlert(alertId, request.technicianId(), request.description(), request.title());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

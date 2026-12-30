@@ -12,6 +12,8 @@ public record InterventionResponse(
         UserSummaryResponse technician,
         UUID alertId,
         InterventionStatus status,
+        String title,
+        String ref,
         String description,
         String technicianReport,
         LocalDateTime openedAt,

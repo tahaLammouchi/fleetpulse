@@ -1,5 +1,7 @@
 package com.fleetpulse.fleet_api.web.dto.response;
 
+import com.fleetpulse.fleet_api.domain.enums.FuelType;
+import com.fleetpulse.fleet_api.domain.enums.GearboxType;
 import com.fleetpulse.fleet_api.domain.enums.VehicleStatus;
 import com.fleetpulse.fleet_api.domain.enums.VehicleType;
 
@@ -16,6 +18,9 @@ public record VehicleResponse(
         String model,
         VehicleType vehicleType,
         VehicleStatus status,
+        Integer yearOfConstruction,
+        FuelType fuelType,
+        GearboxType gearboxType,
         LocalDateTime registeredAt,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,

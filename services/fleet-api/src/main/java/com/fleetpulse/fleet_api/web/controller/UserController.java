@@ -32,7 +32,8 @@ public class UserController {
     @Operation(summary = "Create user (provisions Keycloak + local DB)")
     public ResponseEntity<UserResponse> create(@Valid @RequestBody CreateUserRequest request) {
         UserResponse response = appUserService.create(
-                request.fullName(), request.email(), request.role());
+                request.fullName(), request.email(), request.role(),
+                request.phoneNumber(), request.dateOfBirth());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

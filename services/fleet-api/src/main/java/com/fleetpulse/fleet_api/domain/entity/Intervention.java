@@ -35,6 +35,11 @@ public class Intervention extends DomainEntity {
     private LocalDateTime openedAt;
     private LocalDateTime closedAt;
 
+    private String title;
+
+    @Column(length = 50)
+    private String ref;
+
     public void close(String technicianReport) {
         if (this.status != InterventionStatus.IN_PROGRESS) {
             throw new IllegalStateException("Seule une intervention IN_PROGRESS peut être clôturée");

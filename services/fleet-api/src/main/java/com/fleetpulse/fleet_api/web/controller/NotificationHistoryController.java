@@ -36,8 +36,9 @@ public class NotificationHistoryController {
     public Page<NotificationHistoryResponse> findAll(
             @RequestParam(required = false) UUID alertId,
             @RequestParam(required = false) NotificationStatus status,
+            @RequestParam(required = false) UUID fleetId,
             @PageableDefault(sort = "sentAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return notificationHistoryService.findAll(alertId, status, pageable);
+        return notificationHistoryService.findAll(alertId, status, fleetId, pageable);
     }
 
     @PostMapping

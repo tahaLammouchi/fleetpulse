@@ -29,10 +29,11 @@ public class NotificationHistoryService {
     private final NotificationHistoryMapper mapper;
 
     public Page<NotificationHistoryResponse> findAll(UUID alertId, NotificationStatus status,
-                                                      Pageable pageable) {
+                                                      UUID fleetId, Pageable pageable) {
         Specification<NotificationHistory> spec = Specification
                 .where(NotificationHistorySpecifications.hasAlert(alertId))
-                .and(NotificationHistorySpecifications.hasStatus(status));
+                .and(NotificationHistorySpecifications.hasStatus(status))
+                .and(NotificationHistorySpecifications.hasFleetId(fleetId));
         return repository.findAll(spec, pageable).map(mapper::toResponse);
     }
 

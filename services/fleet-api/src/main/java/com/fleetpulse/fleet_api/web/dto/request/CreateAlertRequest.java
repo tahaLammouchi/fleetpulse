@@ -9,5 +9,6 @@ public record CreateAlertRequest(
         @NotNull UUID vehicleId,
         @NotNull Double anomalyScoreValue,
         @NotNull String modelVersion,
-        @NotNull LocalDateTime triggeredAt
+        @NotNull LocalDateTime triggeredAt,
+        String title
 ) {}

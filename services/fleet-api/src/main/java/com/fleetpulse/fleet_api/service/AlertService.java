@@ -38,11 +38,13 @@ public class AlertService {
     private final VehicleRepository vehicleRepository;
     private final InterventionRepository interventionRepository;
     private final AlertMapper alertMapper;
+    private final ReferenceGenerator referenceGenerator;
 
-    public Page<AlertResponse> findAll(List<AlertStatus> statuses, UUID vehicleId, Pageable pageable) {
+    public Page<AlertResponse> findAll(List<AlertStatus> statuses, UUID vehicleId, UUID fleetId, Pageable pageable) {
         Specification<Alert> spec = Specification
                 .where(AlertSpecifications.statusIn(statuses))
-                .and(AlertSpecifications.hasVehicle(vehicleId));
+                .and(AlertSpecifications.hasVehicle(vehicleId))
+                .and(AlertSpecifications.hasFleetId(fleetId));
         return alertRepository.findAll(spec, pageable)
                 .map(alertMapper::toResponse);
     }
@@ -137,6 +139,9 @@ public class AlertService {
 
                 existing.setAnomalyScoreValue(request.anomalyScoreValue());
                 existing.setModelVersion(request.modelVersion());
+                if (request.title() != null) {
+                    existing.setTitle(request.title());
+                }
 
                 Alert updated = alertRepository.save(existing);
 
@@ -165,6 +170,8 @@ public class AlertService {
         alert.setModelVersion(request.modelVersion());
         alert.setStatus(AlertStatus.NEW);
         alert.setTriggeredAt(request.triggeredAt());
+        alert.setTitle(request.title());
+        alert.setRef(referenceGenerator.nextAlertRef());
 
         Alert saved = alertRepository.save(alert);
 

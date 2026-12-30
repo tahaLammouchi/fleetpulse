@@ -21,6 +21,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.client.MockMvcWebTestClient;
@@ -52,13 +53,14 @@ class AlertControllerIT extends AbstractIntegrationTest {
     @Autowired
     private AlertRepository alertRepository;
 
-    @Autowired
+    @MockitoBean
     private CurrentUserResolver currentUserResolver;
 
     private WebTestClient webTestClient;
 
     private UUID alertId;
     private UUID vehicleId;
+    private UUID fleetId;
     private AppUser fleetManager;
 
     @BeforeEach
@@ -71,6 +73,7 @@ class AlertControllerIT extends AbstractIntegrationTest {
         Fleet fleet = new Fleet();
         fleet.setName("Alert Ctrl Fleet");
         fleet = fleetRepository.saveAndFlush(fleet);
+        fleetId = fleet.getId();
 
         Vehicle vehicle = new Vehicle();
         vehicle.setFleet(fleet);
@@ -88,6 +91,8 @@ class AlertControllerIT extends AbstractIntegrationTest {
         fleetManager.setRole(UserRole.FLEET_MANAGER);
         fleetManager.setStatus(UserStatus.ENABLED);
         fleetManager = appUserRepository.saveAndFlush(fleetManager);
+
+        when(currentUserResolver.resolve(any())).thenReturn(fleetManager);
 
         Alert alert = new Alert();
         alert.setVehicle(vehicle);
@@ -112,6 +117,41 @@ class AlertControllerIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldFilterAlertsByFleetId() {
+        Fleet otherFleet = new Fleet();
+        otherFleet.setName("Other Alert Fleet");
+        otherFleet = fleetRepository.saveAndFlush(otherFleet);
+
+        Vehicle otherVehicle = new Vehicle();
+        otherVehicle.setFleet(otherFleet);
+        otherVehicle.setLicensePlate("TST-" + UUID.randomUUID().toString().substring(0, 8));
+        otherVehicle.setVehicleType(VehicleType.TRUCK);
+        otherVehicle.setStatus(VehicleStatus.ACTIVE);
+        otherVehicle.setRegisteredAt(LocalDateTime.now());
+        otherVehicle = vehicleRepository.saveAndFlush(otherVehicle);
+
+        Alert otherAlert = new Alert();
+        otherAlert.setVehicle(otherVehicle);
+        otherAlert.setAnomalyScoreValue(0.77);
+        otherAlert.setModelVersion("v1.0");
+        otherAlert.setStatus(AlertStatus.NEW);
+        otherAlert.setTriggeredAt(LocalDateTime.now());
+        alertRepository.saveAndFlush(otherAlert);
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder.path("/api/alerts")
+                        .queryParam("fleetId", fleetId.toString())
+                        .build())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content").isArray()
+                .jsonPath("$.content.length()").isEqualTo(1)
+                .jsonPath("$.content[0].id").isEqualTo(alertId.toString());
+    }
+
+    @Test
     @WithMockUser(roles = "FLEET_MANAGER")
     void shouldGetAlertById() {
         webTestClient.get()
@@ -133,6 +173,33 @@ class AlertControllerIT extends AbstractIntegrationTest {
                 .expectStatus().isCreated()
                 .expectBody()
                 .jsonPath("$.id").isNotEmpty();
+    }
+
+    @Test
+    @WithMockUser(roles = "ALERTING_SERVICE")
+    void shouldCreateAlertWithGeneratedRefAndTitle() {
+        Vehicle freshVehicle = new Vehicle();
+        freshVehicle.setFleet(fleetRepository.findById(fleetId).orElseThrow());
+        freshVehicle.setLicensePlate("ALT-" + UUID.randomUUID().toString().substring(0, 8));
+        freshVehicle.setVehicleType(VehicleType.CAR);
+        freshVehicle.setStatus(VehicleStatus.ACTIVE);
+        freshVehicle.setRegisteredAt(LocalDateTime.now());
+        freshVehicle = vehicleRepository.saveAndFlush(freshVehicle);
+
+        webTestClient.post()
+                .uri("/api/alerts")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {"vehicleId": "%s", "anomalyScoreValue": 0.91,
+                         "modelVersion": "v1.0", "triggeredAt": "2026-01-01T10:00:00",
+                         "title": "Oil pressure drop"}
+                        """.formatted(freshVehicle.getId()))
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody()
+                .jsonPath("$.title").isEqualTo("Oil pressure drop")
+                .jsonPath("$.ref").isNotEmpty()
+                .jsonPath("$.status").isEqualTo("NEW");
     }
 
     @Test

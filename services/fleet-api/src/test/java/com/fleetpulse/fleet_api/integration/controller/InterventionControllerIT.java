@@ -60,6 +60,7 @@ class InterventionControllerIT extends AbstractIntegrationTest {
 
     private UUID vehicleId;
     private UUID interventionId;
+    private UUID fleetId;
     private AppUser fleetManager;
 
     @BeforeEach
@@ -72,6 +73,7 @@ class InterventionControllerIT extends AbstractIntegrationTest {
         Fleet fleet = new Fleet();
         fleet.setName("Int Ctrl Fleet");
         fleet = fleetRepository.saveAndFlush(fleet);
+        fleetId = fleet.getId();
 
         Vehicle vehicle = new Vehicle();
         vehicle.setFleet(fleet);
@@ -106,12 +108,15 @@ class InterventionControllerIT extends AbstractIntegrationTest {
         webTestClient.post()
                 .uri("/api/interventions")
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue("{\"vehicleId\": \"" + vehicleId + "\", \"description\": \"Engine check\"}")
+                .bodyValue("{\"vehicleId\": \"" + vehicleId
+                        + "\", \"description\": \"Engine check\", \"title\": \"Engine check\"}")
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody()
                 .jsonPath("$.id").isNotEmpty()
-                .jsonPath("$.status").isEqualTo("OPEN");
+                .jsonPath("$.status").isEqualTo("OPEN")
+                .jsonPath("$.title").isEqualTo("Engine check")
+                .jsonPath("$.ref").isNotEmpty();
     }
 
     @Test
@@ -123,6 +128,39 @@ class InterventionControllerIT extends AbstractIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.content").isArray();
+    }
+
+    @Test
+    @WithMockUser(roles = "FLEET_MANAGER")
+    void shouldFilterInterventionsByFleetId() {
+        Fleet otherFleet = new Fleet();
+        otherFleet.setName("Other Int Fleet");
+        otherFleet = fleetRepository.saveAndFlush(otherFleet);
+
+        Vehicle otherVehicle = new Vehicle();
+        otherVehicle.setFleet(otherFleet);
+        otherVehicle.setLicensePlate("TST-" + UUID.randomUUID().toString().substring(0, 8));
+        otherVehicle.setVehicleType(VehicleType.TRUCK);
+        otherVehicle.setStatus(VehicleStatus.MAINTENANCE);
+        otherVehicle.setRegisteredAt(LocalDateTime.now());
+        otherVehicle = vehicleRepository.saveAndFlush(otherVehicle);
+
+        Intervention otherIntervention = new Intervention();
+        otherIntervention.setVehicle(otherVehicle);
+        otherIntervention.setStatus(InterventionStatus.OPEN);
+        otherIntervention.setOpenedAt(LocalDateTime.now());
+        interventionRepository.saveAndFlush(otherIntervention);
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder.path("/api/interventions")
+                        .queryParam("fleetId", fleetId.toString())
+                        .build())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content").isArray()
+                .jsonPath("$.content.length()").isEqualTo(1)
+                .jsonPath("$.content[0].id").isEqualTo(interventionId.toString());
     }
 
     @Test

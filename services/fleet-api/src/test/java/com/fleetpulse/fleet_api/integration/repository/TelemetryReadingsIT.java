@@ -57,17 +57,17 @@ class TelemetryReadingsIT extends AbstractIntegrationTest {
 
         OffsetDateTime base = OffsetDateTime.of(2025, 1, 10, 8, 0, 0, 0, ZoneOffset.UTC);
         jdbc.update(
-                "INSERT INTO telemetry_readings (time, vehicle_id, temperature, vibration, rpm, mileage) " +
+                "INSERT INTO telemetry_readings (time, vehicle_id, engine_temperature, vibration, rpm, mileage) " +
                 "VALUES (?, ?, ?, ?, ?, ?)",
                 base, vehicleId, 85.5, 0.02, 3200, 15000.0
         );
         jdbc.update(
-                "INSERT INTO telemetry_readings (time, vehicle_id, temperature, vibration, rpm, mileage) " +
+                "INSERT INTO telemetry_readings (time, vehicle_id, engine_temperature, vibration, rpm, mileage) " +
                 "VALUES (?, ?, ?, ?, ?, ?)",
                 base.plusHours(1), vehicleId, 86.0, 0.03, 3300, 15010.0
         );
         jdbc.update(
-                "INSERT INTO telemetry_readings (time, vehicle_id, temperature, vibration, rpm, mileage) " +
+                "INSERT INTO telemetry_readings (time, vehicle_id, engine_temperature, vibration, rpm, mileage) " +
                 "VALUES (?, ?, ?, ?, ?, ?)",
                 base.plusDays(2), vehicleId, 90.0, 0.05, 3400, 15200.0
         );
@@ -79,7 +79,7 @@ class TelemetryReadingsIT extends AbstractIntegrationTest {
                 vehicleId, base, base.plusHours(2)
         );
         assertThat(results).hasSize(2);
-        assertThat((Double) results.get(0).get("temperature")).isCloseTo(85.5, within(0.01));
+        assertThat((Double) results.get(0).get("engine_temperature")).isCloseTo(85.5, within(0.01));
     }
 
     @Test

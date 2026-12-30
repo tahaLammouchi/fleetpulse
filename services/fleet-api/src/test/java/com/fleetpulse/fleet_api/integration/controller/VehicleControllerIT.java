@@ -4,6 +4,8 @@ import com.fleetpulse.fleet_api.domain.entity.AppUser;
 import com.fleetpulse.fleet_api.domain.entity.Fleet;
 import com.fleetpulse.fleet_api.domain.entity.Vehicle;
 import com.fleetpulse.fleet_api.domain.entity.VehicleImage;
+import com.fleetpulse.fleet_api.domain.enums.FuelType;
+import com.fleetpulse.fleet_api.domain.enums.GearboxType;
 import com.fleetpulse.fleet_api.domain.enums.UserRole;
 import com.fleetpulse.fleet_api.domain.enums.UserStatus;
 import com.fleetpulse.fleet_api.domain.enums.VehicleStatus;
@@ -36,6 +38,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -109,6 +112,44 @@ class VehicleControllerIT extends AbstractIntegrationTest {
                 .expectBody()
                 .jsonPath("$.licensePlate").isEqualTo("CTRL-001")
                 .jsonPath("$.id").isNotEmpty();
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldCreateVehicleWithNewFields() {
+        webTestClient.post()
+                .uri("/api/vehicles")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {"fleetId": "%s", "licensePlate": "CTRL-NEW-001",
+                         "brand": "Tesla", "model": "Model 3", "vehicleType": "CAR",
+                         "yearOfConstruction": 2023, "fuelType": "ELECTRIC",
+                         "gearboxType": "AUTOMATIC"}
+                        """.formatted(fleetId))
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody()
+                .jsonPath("$.yearOfConstruction").isEqualTo(2023)
+                .jsonPath("$.fuelType").isEqualTo("ELECTRIC")
+                .jsonPath("$.gearboxType").isEqualTo("AUTOMATIC");
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldFilterVehiclesByFuelType() {
+        createVehicleWithFuel("FILTER-EV-1", FuelType.ELECTRIC);
+        createVehicleWithFuel("FILTER-EV-2", FuelType.ELECTRIC);
+        createVehicleWithFuel("FILTER-DS-1", FuelType.DIESEL);
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder.path("/api/vehicles")
+                        .queryParam("fuelType", "ELECTRIC")
+                        .build())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content").isArray()
+                .jsonPath("$.content.length()").isEqualTo(2);
     }
 
     @Test
@@ -334,13 +375,14 @@ class VehicleControllerIT extends AbstractIntegrationTest {
         Fleet unmanagedFleet = new Fleet();
         unmanagedFleet.setName("Unmanaged Fleet");
         unmanagedFleet = fleetRepository.saveAndFlush(unmanagedFleet);
+        UUID unmanagedFleetId = unmanagedFleet.getId();
 
         createVehicleInFleet(unmanagedFleet, "UNM-001");
 
         webTestClient.get()
                 .uri(uriBuilder -> uriBuilder
                         .path("/api/vehicles/my-fleet-vehicles")
-                        .queryParam("fleetId", unmanagedFleet.getId())
+                        .queryParam("fleetId", unmanagedFleetId)
                         .build())
                 .exchange()
                 .expectStatus().isOk()
@@ -385,6 +427,18 @@ class VehicleControllerIT extends AbstractIntegrationTest {
         vehicle.setVehicleType(VehicleType.CAR);
         vehicle.setStatus(VehicleStatus.ACTIVE);
         vehicle.setRegisteredAt(LocalDateTime.now());
+        return vehicleRepository.saveAndFlush(vehicle);
+    }
+
+    private Vehicle createVehicleWithFuel(String plate, FuelType fuelType) {
+        Vehicle vehicle = new Vehicle();
+        vehicle.setFleet(fleetRepository.findById(fleetId).orElseThrow());
+        vehicle.setLicensePlate(plate);
+        vehicle.setVehicleType(VehicleType.CAR);
+        vehicle.setStatus(VehicleStatus.ACTIVE);
+        vehicle.setRegisteredAt(LocalDateTime.now());
+        vehicle.setFuelType(fuelType);
+        vehicle.setGearboxType(GearboxType.MANUAL);
         return vehicleRepository.saveAndFlush(vehicle);
     }
 

@@ -1,5 +1,7 @@
 package com.fleetpulse.fleet_api.web.controller;
 
+import com.fleetpulse.fleet_api.domain.enums.FuelType;
+import com.fleetpulse.fleet_api.domain.enums.GearboxType;
 import com.fleetpulse.fleet_api.domain.enums.VehicleStatus;
 import com.fleetpulse.fleet_api.domain.enums.VehicleType;
 import com.fleetpulse.fleet_api.security.CurrentUserResolver;
@@ -45,7 +47,9 @@ public class VehicleController {
     @Operation(summary = "Create a vehicle")
     public ResponseEntity<VehicleResponse> create(@Valid @RequestBody CreateVehicleRequest request) {
         VehicleResponse response = vehicleService.create(
-                request.fleetId(), request.licensePlate(), request.brand(), request.model(), request.vehicleType());
+                request.fleetId(), request.licensePlate(), request.brand(), request.model(),
+                request.vehicleType(), request.yearOfConstruction(), request.fuelType(),
+                request.gearboxType());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
     @GetMapping
@@ -58,8 +62,11 @@ public class VehicleController {
             @RequestParam(required = false) String brand,
             @RequestParam(required = false) String model,
             @RequestParam(required = false) VehicleStatus status,
+            @RequestParam(required = false) FuelType fuelType,
+            @RequestParam(required = false) GearboxType gearboxType,
             @PageableDefault(sort = "registeredAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return vehicleService.findAll(search, fleetId, vehicleType, brand, model, status, pageable);
+        return vehicleService.findAll(search, fleetId, vehicleType, brand, model, status,
+                fuelType, gearboxType, pageable);
     }
 
     @GetMapping("/{id}")
@@ -75,7 +82,9 @@ public class VehicleController {
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Update vehicle")
     public VehicleResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateVehicleRequest request) {
-        return vehicleService.update(id, request.licensePlate(), request.brand(), request.model(), request.vehicleType(), request.status(), request.fleetId());
+        return vehicleService.update(id, request.licensePlate(), request.brand(), request.model(),
+                request.vehicleType(), request.status(), request.fleetId(),
+                request.yearOfConstruction(), request.fuelType(), request.gearboxType());
     }
 
     @PatchMapping("/{id}/status")
@@ -164,9 +173,11 @@ public class VehicleController {
             @RequestParam(required = false) String model,
             @RequestParam(required = false) VehicleStatus status,
             @RequestParam(required = false) UUID fleetId,
+            @RequestParam(required = false) FuelType fuelType,
+            @RequestParam(required = false) GearboxType gearboxType,
             @PageableDefault(sort = "registeredAt", direction = Sort.Direction.DESC) Pageable pageable) {
         var currentUser = currentUserResolver.resolve(jwt);
         return vehicleService.findMyFleetVehicles(currentUser.getId(), search, fleetId,
-                vehicleType, brand, model, status, pageable);
+                vehicleType, brand, model, status, fuelType, gearboxType, pageable);
     }
 }

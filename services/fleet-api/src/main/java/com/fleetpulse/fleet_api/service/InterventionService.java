@@ -37,9 +37,10 @@ public class InterventionService {
     private final AlertRepository alertRepository;
     private final AppUserRepository appUserRepository;
     private final InterventionMapper interventionMapper;
+    private final ReferenceGenerator referenceGenerator;
 
     @Transactional
-    public InterventionResponse create(UUID vehicleId, UUID technicianId, String description) {
+    public InterventionResponse create(UUID vehicleId, UUID technicianId, String description, String title) {
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicle", vehicleId));
         AppUser technician = null;
@@ -51,6 +52,8 @@ public class InterventionService {
         intervention.setVehicle(vehicle);
         intervention.setTechnician(technician);
         intervention.setDescription(description);
+        intervention.setTitle(title);
+        intervention.setRef(referenceGenerator.nextInterventionRef());
         intervention.setStatus(InterventionStatus.OPEN);
         intervention.setOpenedAt(LocalDateTime.now());
         vehicle.setStatus(VehicleStatus.MAINTENANCE);
@@ -59,7 +62,7 @@ public class InterventionService {
         return interventionMapper.toResponse(intervention);
     }
     @Transactional
-    public InterventionResponse createFromAlert(UUID alertId, UUID technicianId, String description) {
+    public InterventionResponse createFromAlert(UUID alertId, UUID technicianId, String description, String title) {
         Alert alert = alertRepository.findById(alertId)
                 .orElseThrow(() -> new ResourceNotFoundException("Alert", alertId));
         AppUser technician = null;
@@ -77,6 +80,8 @@ public class InterventionService {
         intervention.setAlert(alert);
         intervention.setTechnician(technician);
         intervention.setDescription(description);
+        intervention.setTitle(title);
+        intervention.setRef(referenceGenerator.nextInterventionRef());
         intervention.setStatus(InterventionStatus.OPEN);
         intervention.setOpenedAt(LocalDateTime.now());
         intervention = interventionRepository.save(intervention);
@@ -86,11 +91,12 @@ public class InterventionService {
     }
 
     public Page<InterventionResponse> findAll(InterventionStatus status, UUID vehicleId,
-                                               UUID technicianId, Pageable pageable) {
+                                               UUID technicianId, UUID fleetId, Pageable pageable) {
         Specification<Intervention> spec = Specification
                 .where(InterventionSpecifications.hasStatus(status))
                 .and(InterventionSpecifications.hasVehicle(vehicleId))
-                .and(InterventionSpecifications.hasTechnician(technicianId));
+                .and(InterventionSpecifications.hasTechnician(technicianId))
+                .and(InterventionSpecifications.hasFleetId(fleetId));
         return interventionRepository.findAll(spec, pageable)
                 .map(interventionMapper::toResponse);
     }

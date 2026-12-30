@@ -3,6 +3,8 @@ package com.fleetpulse.fleet_api.integration.repository;
 import com.fleetpulse.fleet_api.domain.entity.AppUser;
 import com.fleetpulse.fleet_api.domain.entity.Fleet;
 import com.fleetpulse.fleet_api.domain.entity.Vehicle;
+import com.fleetpulse.fleet_api.domain.enums.FuelType;
+import com.fleetpulse.fleet_api.domain.enums.GearboxType;
 import com.fleetpulse.fleet_api.domain.enums.UserRole;
 import com.fleetpulse.fleet_api.domain.enums.UserStatus;
 import com.fleetpulse.fleet_api.domain.enums.VehicleStatus;
@@ -147,6 +149,76 @@ class VehicleRepositoryIT extends AbstractIntegrationTest {
         assertThat(results.getTotalElements()).isEqualTo(2);
         assertThat(results.getContent()).extracting(Vehicle::getLicensePlate)
                 .containsExactlyInAnyOrder("MGR1-01", "MGR1-02");
+    }
+
+    @Test
+    void shouldPersistNewVehicleFields() {
+        Fleet fleet = createFleet("New Fields Fleet");
+        Vehicle vehicle = new Vehicle();
+        vehicle.setFleet(fleet);
+        vehicle.setLicensePlate("NEWF-001");
+        vehicle.setVehicleType(VehicleType.CAR);
+        vehicle.setStatus(VehicleStatus.ACTIVE);
+        vehicle.setRegisteredAt(LocalDateTime.now());
+        vehicle.setYearOfConstruction(2021);
+        vehicle.setFuelType(FuelType.HYBRID);
+        vehicle.setGearboxType(GearboxType.AUTOMATIC);
+
+        Vehicle saved = vehicleRepository.saveAndFlush(vehicle);
+        Vehicle reloaded = vehicleRepository.findById(saved.getId()).orElseThrow();
+
+        assertThat(reloaded.getYearOfConstruction()).isEqualTo(2021);
+        assertThat(reloaded.getFuelType()).isEqualTo(FuelType.HYBRID);
+        assertThat(reloaded.getGearboxType()).isEqualTo(GearboxType.AUTOMATIC);
+    }
+
+    @Test
+    void shouldFilterVehiclesByFuelTypeAndGearboxType() {
+        Fleet fleet = createFleet("Fuel Filter Fleet");
+        Vehicle diesel = createVehicleWithSpecs(fleet, "FUEL-01", FuelType.DIESEL, GearboxType.MANUAL);
+        createVehicleWithSpecs(fleet, "FUEL-02", FuelType.ELECTRIC, GearboxType.AUTOMATIC);
+        createVehicleWithSpecs(fleet, "FUEL-03", FuelType.ELECTRIC, GearboxType.MANUAL);
+
+        Specification<Vehicle> electricManual = VehicleSpecifications
+                .hasFuelType(FuelType.ELECTRIC)
+                .and(VehicleSpecifications.hasGearboxType(GearboxType.MANUAL));
+        var results = vehicleRepository.findAll(electricManual, PageRequest.of(0, 10));
+
+        assertThat(results.getTotalElements()).isEqualTo(1);
+        assertThat(results.getContent()).extracting(Vehicle::getLicensePlate)
+                .containsExactly("FUEL-03");
+
+        Specification<Vehicle> dieselOnly = VehicleSpecifications.hasFuelType(FuelType.DIESEL);
+        assertThat(vehicleRepository.findAll(dieselOnly, PageRequest.of(0, 10)).getContent())
+                .extracting(Vehicle::getId)
+                .containsExactly(diesel.getId());
+    }
+
+    @Test
+    void shouldIgnoreNullFilterSpecifications() {
+        Fleet fleet = createFleet("Null Filter Fleet");
+        createVehicle(fleet, "NULLF-01", VehicleType.CAR);
+        createVehicle(fleet, "NULLF-02", VehicleType.VAN);
+
+        Specification<Vehicle> spec = VehicleSpecifications
+                .hasFuelType(null)
+                .and(VehicleSpecifications.hasGearboxType(null));
+
+        assertThat(vehicleRepository.findAll(spec, PageRequest.of(0, 10)).getTotalElements())
+                .isEqualTo(2);
+    }
+
+    private Vehicle createVehicleWithSpecs(Fleet fleet, String plate,
+                                           FuelType fuelType, GearboxType gearboxType) {
+        Vehicle vehicle = new Vehicle();
+        vehicle.setFleet(fleet);
+        vehicle.setLicensePlate(plate);
+        vehicle.setVehicleType(VehicleType.CAR);
+        vehicle.setStatus(VehicleStatus.ACTIVE);
+        vehicle.setRegisteredAt(LocalDateTime.now());
+        vehicle.setFuelType(fuelType);
+        vehicle.setGearboxType(gearboxType);
+        return vehicleRepository.saveAndFlush(vehicle);
     }
 
     private AppUser createManager(String keycloakId, String email) {

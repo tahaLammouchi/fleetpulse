@@ -2,6 +2,7 @@ package com.fleetpulse.fleet_api.repository;
 
 import com.fleetpulse.fleet_api.domain.entity.AppUser;
 import com.fleetpulse.fleet_api.domain.enums.UserRole;
+import com.fleetpulse.fleet_api.domain.enums.UserStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
@@ -17,4 +18,6 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID>, JpaSpec
     List<AppUser> findByRole(UserRole role);
 
     long countByRole(UserRole role);
+
+    long countByRoleAndStatus(UserRole role, UserStatus status);
 }

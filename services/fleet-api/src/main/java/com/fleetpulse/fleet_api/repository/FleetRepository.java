@@ -8,4 +8,6 @@ import java.util.UUID;
 
 public interface FleetRepository extends JpaRepository<Fleet, UUID>, JpaSpecificationExecutor<Fleet> {
     long count();
+
+    long countByManagerId(UUID managerId);
 }

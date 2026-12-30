@@ -1,5 +1,7 @@
 package com.fleetpulse.fleet_api.web.dto.request;
 
+import com.fleetpulse.fleet_api.domain.enums.FuelType;
+import com.fleetpulse.fleet_api.domain.enums.GearboxType;
 import com.fleetpulse.fleet_api.domain.enums.VehicleStatus;
 import com.fleetpulse.fleet_api.domain.enums.VehicleType;
 
@@ -17,5 +19,11 @@ public record UpdateVehicleRequest(
 
         VehicleStatus status,
 
-        UUID fleetId
+        UUID fleetId,
+
+        Integer yearOfConstruction,
+
+        FuelType fuelType,
+
+        GearboxType gearboxType
 ) {}

@@ -38,4 +38,9 @@ public class Alert extends DomainEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "acknowledged_by")
     private AppUser acknowledgedBy;
+
+    private String title;
+
+    @Column(length = 50)
+    private String ref;
 }

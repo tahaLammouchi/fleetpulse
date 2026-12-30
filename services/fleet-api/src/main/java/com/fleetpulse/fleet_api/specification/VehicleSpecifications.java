@@ -1,6 +1,8 @@
 package com.fleetpulse.fleet_api.specification;
 
 import com.fleetpulse.fleet_api.domain.entity.Vehicle;
+import com.fleetpulse.fleet_api.domain.enums.FuelType;
+import com.fleetpulse.fleet_api.domain.enums.GearboxType;
 import com.fleetpulse.fleet_api.domain.enums.VehicleStatus;
 import com.fleetpulse.fleet_api.domain.enums.VehicleType;
 import org.springframework.data.jpa.domain.Specification;
@@ -43,6 +45,18 @@ public class VehicleSpecifications {
         return (root, query, cb) -> status == null
                 ? null
                 : cb.equal(root.get("status"), status);
+    }
+
+    public static Specification<Vehicle> hasFuelType(FuelType fuelType) {
+        return (root, query, cb) -> fuelType == null
+                ? null
+                : cb.equal(root.get("fuelType"), fuelType);
+    }
+
+    public static Specification<Vehicle> hasGearboxType(GearboxType gearboxType) {
+        return (root, query, cb) -> gearboxType == null
+                ? null
+                : cb.equal(root.get("gearboxType"), gearboxType);
     }
 
     public static Specification<Vehicle> hasManagerId(UUID managerId) {

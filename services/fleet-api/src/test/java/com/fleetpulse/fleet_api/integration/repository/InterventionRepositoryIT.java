@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.context.ActiveProfiles;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -140,6 +142,44 @@ class InterventionRepositoryIT extends AbstractIntegrationTest {
         var results = interventionRepository.findAll(spec, PageRequest.of(0, 10));
 
         assertThat(results.getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldGenerateMonotonicInterventionRefSequence() {
+        long first = interventionRepository.nextInterventionRefSequence();
+        long second = interventionRepository.nextInterventionRefSequence();
+
+        assertThat(second).isGreaterThan(first);
+    }
+
+    @Test
+    void shouldPersistInterventionTitleAndRef() {
+        Vehicle vehicle = createVehicle();
+        Intervention intervention = createIntervention(vehicle, null, null);
+        intervention.setTitle("Replace oil filter");
+        intervention.setRef("#INT-0000-P0001");
+        interventionRepository.saveAndFlush(intervention);
+
+        Intervention reloaded = interventionRepository.findById(intervention.getId()).orElseThrow();
+        assertThat(reloaded.getTitle()).isEqualTo("Replace oil filter");
+        assertThat(reloaded.getRef()).isEqualTo("#INT-0000-P0001");
+    }
+
+    @Test
+    void shouldRejectDuplicateNonNullInterventionRef() {
+        Vehicle vehicle = createVehicle();
+        Intervention first = createIntervention(vehicle, null, null);
+        first.setRef("#INT-9999-P9999");
+        interventionRepository.saveAndFlush(first);
+
+        Intervention second = new Intervention();
+        second.setVehicle(vehicle);
+        second.setStatus(InterventionStatus.OPEN);
+        second.setOpenedAt(LocalDateTime.now());
+        second.setRef("#INT-9999-P9999");
+
+        assertThrows(DataIntegrityViolationException.class,
+                () -> interventionRepository.saveAndFlush(second));
     }
 
     private AppUser createManager(String keycloakId, String email) {

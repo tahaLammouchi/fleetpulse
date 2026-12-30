@@ -12,6 +12,8 @@ public record AlertResponse(
         Double anomalyScoreValue,
         String modelVersion,
         AlertStatus status,
+        String title,
+        String ref,
         LocalDateTime triggeredAt,
         LocalDateTime acknowledgedAt,
         LocalDateTime resolvedAt,

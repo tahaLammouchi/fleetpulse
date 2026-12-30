@@ -2,6 +2,8 @@ package com.fleetpulse.fleet_api.service;
 
 import com.fleetpulse.fleet_api.domain.entity.Fleet;
 import com.fleetpulse.fleet_api.domain.entity.Vehicle;
+import com.fleetpulse.fleet_api.domain.enums.FuelType;
+import com.fleetpulse.fleet_api.domain.enums.GearboxType;
 import com.fleetpulse.fleet_api.domain.enums.VehicleStatus;
 import com.fleetpulse.fleet_api.domain.enums.VehicleType;
 import com.fleetpulse.fleet_api.exception.BusinessRuleViolationException;
@@ -42,7 +44,9 @@ public class VehicleService {
     private final JdbcClient jdbcClient;
 
     @Transactional
-    public VehicleResponse create(UUID fleetId, String licensePlate, String brand, String model, VehicleType vehicleType) {
+    public VehicleResponse create(UUID fleetId, String licensePlate, String brand, String model,
+                                  VehicleType vehicleType, Integer yearOfConstruction,
+                                  FuelType fuelType, GearboxType gearboxType) {
         Fleet fleet = fleetRepository.findById(fleetId)
                 .orElseThrow(() -> new ResourceNotFoundException("Fleet", fleetId));
         if (vehicleRepository.existsByLicensePlate(licensePlate)) {
@@ -54,6 +58,9 @@ public class VehicleService {
         vehicle.setBrand(brand);
         vehicle.setModel(model);
         vehicle.setVehicleType(vehicleType);
+        vehicle.setYearOfConstruction(yearOfConstruction);
+        vehicle.setFuelType(fuelType);
+        vehicle.setGearboxType(gearboxType);
         vehicle.setStatus(VehicleStatus.ACTIVE);
         vehicle.setRegisteredAt(LocalDateTime.now());
         vehicle = vehicleRepository.save(vehicle);
@@ -62,14 +69,17 @@ public class VehicleService {
 
     public Page<VehicleResponse> findAll(String search, UUID fleetId, VehicleType vehicleType,
                                             String brand, String model,
-                                          VehicleStatus status, Pageable pageable) {
+                                          VehicleStatus status, FuelType fuelType,
+                                          GearboxType gearboxType, Pageable pageable) {
         Specification<Vehicle> spec = Specification
                 .where(VehicleSpecifications.plateContains(search))
                 .and(VehicleSpecifications.hasFleet(fleetId))
                 .and(VehicleSpecifications.hasVehicleType(vehicleType))
                 .and(VehicleSpecifications.hasBrand(brand))
                 .and(VehicleSpecifications.hasModel(model))
-                .and(VehicleSpecifications.hasStatus(status));
+                .and(VehicleSpecifications.hasStatus(status))
+                .and(VehicleSpecifications.hasFuelType(fuelType))
+                .and(VehicleSpecifications.hasGearboxType(gearboxType));
         return vehicleRepository.findAll(spec, pageable)
                 .map(vehicleMapper::toResponse);
     }
@@ -85,7 +95,9 @@ public class VehicleService {
 
     @Transactional
     public VehicleResponse update(UUID id, String licensePlate, String brand, String model,
-                                          VehicleType vehicleType, VehicleStatus status, UUID fleetId) {
+                                          VehicleType vehicleType, VehicleStatus status, UUID fleetId,
+                                          Integer yearOfConstruction, FuelType fuelType,
+                                          GearboxType gearboxType) {
         Vehicle vehicle = vehicleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicle", id));
         if (fleetId != null && !vehicle.getFleet().getId().equals(fleetId)) {
@@ -102,6 +114,9 @@ public class VehicleService {
         if (brand != null) vehicle.setBrand(brand);
         if (model != null) vehicle.setModel(model);
         if (vehicleType != null) vehicle.setVehicleType(vehicleType);
+        if (yearOfConstruction != null) vehicle.setYearOfConstruction(yearOfConstruction);
+        if (fuelType != null) vehicle.setFuelType(fuelType);
+        if (gearboxType != null) vehicle.setGearboxType(gearboxType);
 
         if (status != null && status != vehicle.getStatus()) {
             if (!isValidTransition(vehicle.getStatus(), status)) {
@@ -196,6 +211,7 @@ public class VehicleService {
     public Page<VehicleResponse> findMyFleetVehicles(UUID managerId, String search, UUID fleetId,
                                                       VehicleType vehicleType, String brand,
                                                       String model, VehicleStatus status,
+                                                      FuelType fuelType, GearboxType gearboxType,
                                                       Pageable pageable) {
         Specification<Vehicle> spec = Specification
                 .where(VehicleSpecifications.hasManagerId(managerId))
@@ -204,7 +220,9 @@ public class VehicleService {
                 .and(VehicleSpecifications.hasBrand(brand))
                 .and(VehicleSpecifications.hasModel(model))
                 .and(VehicleSpecifications.hasStatus(status))
-                .and(VehicleSpecifications.hasFleet(fleetId));
+                .and(VehicleSpecifications.hasFleet(fleetId))
+                .and(VehicleSpecifications.hasFuelType(fuelType))
+                .and(VehicleSpecifications.hasGearboxType(gearboxType));
         return vehicleRepository.findAll(spec, pageable)
                 .map(vehicleMapper::toResponse);
     }
